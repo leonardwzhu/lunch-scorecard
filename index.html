@@ -323,6 +323,16 @@ textarea { resize: vertical; min-height: 48px; }
 .qotd-list li.is-new { background: color-mix(in srgb, var(--caramel) 18%, var(--card)); box-shadow: inset 3px 0 0 var(--caramel); }
 .qotd-list .new-tag { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 700 0.62rem/1.5 var(--body); letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; }
 @media (prefers-reduced-motion: reduce) { .tab-dot, .tab-new { animation: none; } }
+/* header chip: this week's question until you answer */
+.qchip { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 460px); margin-top: 2px; padding: 7px 14px 7px 7px;
+  border-radius: 999px; border: 1.5px solid var(--caramel); background: var(--card); color: var(--ink); font: 600 0.92rem var(--body); cursor: pointer;
+  box-shadow: 0 6px 16px -10px rgba(70, 35, 10, 0.5); transition: transform .15s, box-shadow .15s; animation: rise .5s var(--ease-out) .3s both; }
+@media (max-width: 600px) { .qchip { max-width: calc(100% - 40px); } } /* stay clear of the side tab */
+.qchip:hover { transform: translateY(-1px); box-shadow: 0 10px 20px -10px rgba(70, 35, 10, 0.55); }
+.qchip:focus-visible { outline: 3px solid var(--caramel); outline-offset: 2px; }
+.qchip-q { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--caramel-deep); color: var(--card); font: 900 0.85rem/1 var(--display); }
+.qchip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qchip-new { flex: none; padding: 3px 8px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 800 0.66rem/1.3 var(--body); font-style: normal; text-transform: uppercase; letter-spacing: 0.05em; }
 /* the follow-up box under the rating form */
 .qmore { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: color-mix(in srgb, var(--caramel) 14%, var(--card));
   border: 1.5px solid color-mix(in srgb, var(--caramel) 45%, transparent); animation: qmore-in .45s cubic-bezier(.2, .9, .3, 1) both; }
@@ -637,6 +647,10 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
       <span class="tag">Daily lunch poll</span>
       <h1>Lunch Scorecard</h1>
       <p>Rate today's lunch from 1 to 5 biscuits, then see what everyone else thought.</p>
+      <!-- This week's question, only until you've answered it -->
+      <button class="qchip" id="qChip" type="button" aria-controls="qDrawer" hidden>
+        <b class="qchip-q" aria-hidden="true">?</b><span class="qchip-text" id="qChipText"></span><i class="qchip-new" id="qChipNew" hidden></i>
+      </button>
     </div>
     <div class="hero-side">
       <button class="rent-joke" id="rentJoke" type="button" aria-expanded="false" aria-controls="rentBubble">Help pay Leonard's rent</button>

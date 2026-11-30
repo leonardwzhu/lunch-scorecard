@@ -1267,6 +1267,13 @@
     const badge = fresh.question ? "New" : fresh.answers.length ? fresh.answers.length + " new" : "";
     if ($("qTabNew").textContent !== badge) $("qTabNew").textContent = badge;
     $("qTabNew").hidden = !badge;
+    // Header chip: only while this week's question is still unanswered.
+    $("qChip").hidden = !(qotdOn && QUESTION && !mine);
+    if (!$("qChip").hidden) {
+      $("qChipText").textContent = QUESTION;
+      $("qChipNew").textContent = badge; $("qChipNew").hidden = !badge;
+      $("qChip").setAttribute("aria-label", "Question of the week: " + QUESTION + (badge ? " (" + badge + ")" : "") + ". Tap to answer.");
+    }
     $("qTabDot").hidden = !(QUESTION && !mine) || !!badge;
     if (!$("qMore").hidden && (state.day !== qMoreDay || (mine && !qMoreSharing && !$("qMoreAsk").hidden))) $("qMore").hidden = true;
     $("qTab").setAttribute("aria-label", "Question of the week" + (fresh.question ? " (new question)" : fresh.answers.length ? " (" + badge + " answer" + (fresh.answers.length === 1 ? "" : "s") + ")" : QUESTION && !mine ? " (not answered yet)" : ""));
@@ -1339,6 +1346,7 @@
     else { renderQotd(); $("qTab").focus({ preventScroll: true }); }
   }
   $("qTab").addEventListener("click", () => openDrawer(true));
+  $("qChip").addEventListener("click", () => openDrawer(true));
   $("qClose").addEventListener("click", () => openDrawer(false));
   $("qBackdrop").addEventListener("click", () => openDrawer(false));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("qDrawer").hidden) openDrawer(false); });
