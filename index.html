@@ -317,9 +317,14 @@ textarea { resize: vertical; min-height: 48px; }
 .tab-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--wrapper-red); box-shadow: 0 0 0 2px var(--caramel-deep); animation: dot-pulse 1.8s ease-in-out infinite; }
 @keyframes dot-pulse { 50% { box-shadow: 0 0 0 2px var(--caramel-deep), 0 0 0 7px color-mix(in srgb, var(--wrapper-red) 30%, transparent); } }
 .tab-q { writing-mode: horizontal-tb; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--card); color: var(--caramel-deep); font: 900 0.9rem/1 var(--display); }
+.tab-new { padding: 7px 3px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 800 0.68rem/1 var(--body); letter-spacing: 0.06em; text-transform: uppercase;
+  box-shadow: 0 0 0 2px var(--caramel-deep); animation: new-pop .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes new-pop { from { transform: scale(.4); opacity: 0; } }
+.qotd-list li.is-new { background: color-mix(in srgb, var(--caramel) 18%, var(--card)); box-shadow: inset 3px 0 0 var(--caramel); }
+.qotd-list .new-tag { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 700 0.62rem/1.5 var(--body); letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; }
 .side-tab.nudge { animation: tab-nudge .9s ease; }
 @keyframes tab-nudge { 20%, 60% { transform: translate(-6px, -50%); } 40%, 80% { transform: translate(0, -50%); } }
-@media (prefers-reduced-motion: reduce) { .tab-dot, .side-tab.nudge { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tab-dot, .side-tab.nudge, .tab-new { animation: none; } }
 .drawer-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(30, 15, 5, 0.35); animation: fade .2s ease; }
 .drawer { position: fixed; z-index: 41; top: 0; right: 0; bottom: 0; width: min(440px, 94vw); background: var(--card);
   box-shadow: -18px 0 40px -20px rgba(40, 20, 5, 0.6); display: flex; flex-direction: column;
@@ -644,7 +649,7 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
 
   <!-- Question of the week lives in a side drawer so it never gets in the way of rating lunch -->
   <button class="side-tab" id="qTab" type="button" aria-controls="qDrawer" aria-expanded="false" hidden>
-    <b class="tab-q" aria-hidden="true">?</b><span>Question of the week</span><i class="tab-dot" id="qTabDot" hidden></i>
+    <b class="tab-q" aria-hidden="true">?</b><span>Question of the week</span><b class="tab-new" id="qTabNew" hidden></b><i class="tab-dot" id="qTabDot" hidden></i>
   </button>
   <div class="drawer-backdrop" id="qBackdrop" hidden></div>
   <aside class="drawer" id="qDrawer" aria-labelledby="qDrawerTitle" hidden>

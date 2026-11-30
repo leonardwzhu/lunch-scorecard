@@ -1228,13 +1228,28 @@
   }
   const weekLabel = (d) => "Week of " + pretty(mondayOf(d), { month: "short", day: "numeric" });
   let qotdAnswers = [], qotdOn = false;
+  // What this browser has already seen of the current question, so the tab can say what's new.
+  // lunch.qSeen = { key: question date, at: newest answer time seen } (set when the drawer opens)
+  const readSeen = () => { try { return JSON.parse(store("lunch.qSeen") || "{}") || {}; } catch (e) { return {}; } };
+  let newIds = new Set(); // answers to highlight while the drawer is open
+  function unseen(KEY, rows) {
+    const seen = readSeen();
+    if (seen.key !== KEY) return { question: true, answers: rows.filter((a) => !isMe(a.voter_id)) };
+    return { question: false, answers: rows.filter((a) => !isMe(a.voter_id) && String(a.updated_at) > String(seen.at || "")) };
+  }
+  function markSeen(KEY, rows) {
+    const at = rows.reduce((m, a) => (String(a.updated_at) > m ? String(a.updated_at) : m), "");
+    store("lunch.qSeen", JSON.stringify({ key: KEY, at }));
+  }
   function answerList(list, rows, emptyText) {
     list.replaceChildren();
     const sorted = rows.slice().sort((a, b) => (isMe(b.voter_id) - isMe(a.voter_id)) || String(a.updated_at).localeCompare(String(b.updated_at)));
     if (!sorted.length) { list.appendChild(el("p", "qotd-empty", emptyText || "No answers yet. Be the first!")); return; }
     sorted.forEach((a) => {
       const li = el("li"); const mid = el("div");
-      mid.append(el("div", "who", isMe(a.voter_id) ? "You" : (a.voter_name || "A coworker")), el("div", "ans", a.answer));
+      const who = el("div", "who", isMe(a.voter_id) ? "You" : (a.voter_name || "A coworker"));
+      if (newIds.has(a.day + "|" + a.voter_id)) { li.classList.add("is-new"); who.appendChild(el("span", "new-tag", "New")); }
+      mid.append(who, el("div", "ans", a.answer));
       li.append(avatar(a.voter_name, a.voter_id), mid); list.appendChild(li);
     });
   }
@@ -1245,8 +1260,15 @@
     $("qTab").hidden = !(qotdOn && (QUESTION || pastDays.length));
     const todays = KEY ? qotdAnswers.filter((a) => a.day === KEY) : [];
     const mine = todays.find((a) => isMe(a.voter_id));
-    $("qTabDot").hidden = !(QUESTION && !mine);
-    $("qTab").setAttribute("aria-label", "Question of the week" + (QUESTION && !mine ? " (not answered yet)" : ""));
+    // "New" for a question you haven't opened yet, "N new" for coworkers' answers since you last looked.
+    const drawerOpen = !$("qDrawer").hidden;
+    if (drawerOpen && KEY) { if (readSeen().key === KEY) unseen(KEY, todays).answers.forEach((a) => newIds.add(a.day + "|" + a.voter_id)); markSeen(KEY, todays); }
+    const fresh = KEY && !drawerOpen ? unseen(KEY, todays) : { question: false, answers: [] };
+    const badge = fresh.question ? "New" : fresh.answers.length ? fresh.answers.length + " new" : "";
+    if ($("qTabNew").textContent !== badge) $("qTabNew").textContent = badge;
+    $("qTabNew").hidden = !badge;
+    $("qTabDot").hidden = !(QUESTION && !mine) || !!badge;
+    $("qTab").setAttribute("aria-label", "Question of the week" + (fresh.question ? " (new question)" : fresh.answers.length ? " (" + badge + " answer" + (fresh.answers.length === 1 ? "" : "s") + ")" : QUESTION && !mine ? " (not answered yet)" : ""));
     $("qotdCard").hidden = !QUESTION; $("qotdNone").hidden = !!QUESTION;
     if (QUESTION) {
       $("qotdQuestion").textContent = QUESTION;
@@ -1276,9 +1298,10 @@
 
   function openDrawer(open) {
     $("qDrawer").hidden = !open; $("qBackdrop").hidden = !open;
+    if (open) newIds = new Set();
     $("qTab").setAttribute("aria-expanded", String(open));
     if (open) { renderQotd(); setTimeout(() => ($("qotdCard").hidden ? $("qClose") : $("qotdInput")).focus({ preventScroll: true }), 50); }
-    else $("qTab").focus({ preventScroll: true });
+    else { renderQotd(); $("qTab").focus({ preventScroll: true }); }
   }
   $("qTab").addEventListener("click", () => openDrawer(true));
   $("qClose").addEventListener("click", () => openDrawer(false));
