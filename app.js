@@ -414,7 +414,7 @@
     if (state.day === savedDay) { status.className = "status ok"; status.textContent = "Saved ✓"; }
     crumbBurst($("star" + row.stars));
     render(); updateSubmit();
-    if (firstToday) { offerResults(); setTimeout(nudgePeek, 1500); }
+    if (firstToday) { offerResults(); offerQuestion(savedDay); }
     if (savePending) { savePending = false; saveVote(); }
   }
 
@@ -1268,6 +1268,7 @@
     if ($("qTabNew").textContent !== badge) $("qTabNew").textContent = badge;
     $("qTabNew").hidden = !badge;
     $("qTabDot").hidden = !(QUESTION && !mine) || !!badge;
+    if (!$("qMore").hidden && (state.day !== qMoreDay || (mine && !qMoreSharing && !$("qMoreAsk").hidden))) $("qMore").hidden = true;
     $("qTab").setAttribute("aria-label", "Question of the week" + (fresh.question ? " (new question)" : fresh.answers.length ? " (" + badge + " answer" + (fresh.answers.length === 1 ? "" : "s") + ")" : QUESTION && !mine ? " (not answered yet)" : ""));
     $("qotdCard").hidden = !QUESTION; $("qotdNone").hidden = !!QUESTION;
     if (QUESTION) {
@@ -1289,11 +1290,45 @@
       det.append(sum, ul); past.appendChild(det);
     });
   }
-  function nudgePeek() { // after rating lunch: give the tab a little wiggle if this week's question is still unanswered
+  // Right after you rate: ask this week's question in place, unless you've answered or said "Maybe later" today.
+  let qMoreDay = null, qMoreSharing = false;
+  function offerQuestion(day) {
     const KEY = weekKey(today);
-    if (!KEY || !qotdOn || qotdAnswers.some((a) => a.day === KEY && isMe(a.voter_id))) return;
-    const tab = $("qTab"); tab.classList.remove("nudge"); void tab.offsetWidth;
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) tab.classList.add("nudge");
+    if (!KEY || !qotdOn || store("lunch.qLater") === today || qotdAnswers.some((a) => a.day === KEY && isMe(a.voter_id))) return;
+    const others = qotdAnswers.filter((a) => a.day === KEY && !isMe(a.voter_id)).length;
+    $("qMoreQ").textContent = questionFor(KEY);
+    $("qMoreCount").textContent = others ? others + (others === 1 ? " coworker" : " coworkers") + " answered" : "Be the first to answer";
+    $("qMoreAsk").hidden = false; $("qMoreDone").hidden = true; $("qMoreStatus").textContent = "";
+    qMoreDay = day; $("qMore").hidden = false;
+  }
+  $("qMoreLater").addEventListener("click", () => { store("lunch.qLater", today); $("qMore").hidden = true; });
+  $("qMoreSee").addEventListener("click", () => { $("qMore").hidden = true; openDrawer(true); });
+  $("qMoreForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const st = $("qMoreStatus"), answer = $("qMoreInput").value.trim().slice(0, 200);
+    if (!answer) { st.className = "status err"; st.textContent = "Type an answer first."; return; }
+    $("qMoreSave").disabled = true; st.className = "status"; st.textContent = "Sharing…";
+    qMoreSharing = true;
+    const res = await shareAnswer(answer);
+    qMoreSharing = false; $("qMoreSave").disabled = false;
+    if (res.err) { st.className = "status err"; st.textContent = res.err; return; }
+    $("qMoreInput").value = ""; st.textContent = "";
+    $("qMoreAsk").hidden = true; $("qMoreDone").hidden = false;
+  });
+
+  // Save (or update) your answer to this week's question. Used by the drawer and the box under the rating.
+  async function shareAnswer(answer) {
+    const KEY = weekKey(today);
+    if (!KEY) return { err: "There's no question this week." };
+    const name = knownName().slice(0, 40);
+    if (!name) return { needName: true, err: "Tell us your name first." };
+    const mine = qotdAnswers.find((a) => a.day === KEY && isMe(a.voter_id));
+    const row = { day: KEY, voter_id: mine ? mine.voter_id : voterId, voter_name: name, answer, updated_at: new Date().toISOString() };
+    const { error } = await state.sb.from("answers").upsert(row);
+    if (error) return { err: "Didn't save. Check your connection and try again." };
+    mergeRow(qotdAnswers, row, ["day", "voter_id"]);
+    renderQotd();
+    return { ok: true, updated: !!mine };
   }
 
   function openDrawer(open) {
@@ -1314,16 +1349,12 @@
     const name = knownName().slice(0, 40);
     if (!answer) { st.className = "status err"; st.textContent = "Type an answer first."; return; }
     if (!name) { st.className = "status"; st.textContent = ""; openDrawer(false); askWho("Tell us your name first, then come back to share your answer."); return; }
-    const KEY = weekKey(today); if (!KEY) return;
-    const mine = qotdAnswers.find((a) => a.day === KEY && isMe(a.voter_id));
-    const row = { day: KEY, voter_id: mine ? mine.voter_id : voterId, voter_name: name, answer, updated_at: new Date().toISOString() };
     $("qotdSave").disabled = true; st.className = "status"; st.textContent = "Sharing…";
-    const { error } = await state.sb.from("answers").upsert(row);
+    const res = await shareAnswer(answer);
     $("qotdSave").disabled = false;
-    if (error) { st.className = "status err"; st.textContent = "Didn't save. Check your connection and try again."; return; }
-    mergeRow(qotdAnswers, row, ["day", "voter_id"]); delete $("qotdInput").dataset.dirty;
-    st.className = "status ok"; st.textContent = mine ? "Updated ✓" : "Shared ✓";
-    renderQotd();
+    if (res.err) { st.className = "status err"; st.textContent = res.err; return; }
+    delete $("qotdInput").dataset.dirty;
+    st.className = "status ok"; st.textContent = res.updated ? "Updated ✓" : "Shared ✓";
   });
   async function loadQotd() {
     if (!state.sb) return;
