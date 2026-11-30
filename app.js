@@ -1237,29 +1237,91 @@
   // What this browser has already seen of the current question, so the tab can say what's new.
   // lunch.qSeen = { key: question date, at: newest answer time seen } (set when the drawer opens)
   const readSeen = () => { try { return JSON.parse(store("lunch.qSeen") || "{}") || {}; } catch (e) { return {}; } };
-  let newIds = new Set(); // answers to highlight while the drawer is open
+  let newIds = new Set(); // answers ("day|voter") and replies ("r<id>") to highlight while the drawer is open
+  const repliesFor = (day) => qReplies.filter((r) => r.day === day);
   function unseen(KEY, rows) {
-    const seen = readSeen();
-    if (seen.key !== KEY) return { question: true, answers: rows.filter((a) => !isMe(a.voter_id)) };
-    return { question: false, answers: rows.filter((a) => !isMe(a.voter_id) && String(a.updated_at) > String(seen.at || "")) };
+    const seen = readSeen(), others = (x) => !isMe(x.voter_id);
+    if (seen.key !== KEY) return { question: true, answers: rows.filter(others), replies: [] };
+    const after = (t) => String(t) > String(seen.at || "");
+    return { question: false, answers: rows.filter((a) => others(a) && after(a.updated_at)), replies: repliesFor(KEY).filter((r) => others(r) && after(r.created_at)) };
   }
   function markSeen(KEY, rows) {
-    const at = rows.reduce((m, a) => (String(a.updated_at) > m ? String(a.updated_at) : m), "");
-    store("lunch.qSeen", JSON.stringify({ key: KEY, at }));
+    const times = [...rows.map((a) => String(a.updated_at)), ...repliesFor(KEY).map((r) => String(r.created_at))];
+    store("lunch.qSeen", JSON.stringify({ key: KEY, at: times.reduce((m, t) => (t > m ? t : m), "") }));
   }
-  function answerList(list, rows, emptyText) {
+  // Replies: which answer's reply box is open, and what's typed in each (kept across live re-renders).
+  let qReplies = [], repliesOn = false, replyOpen = null;
+  const replyDrafts = {};
+  function answerList(list, rows, emptyText, locked) {
     list.replaceChildren();
     const sorted = rows.slice().sort((a, b) => (isMe(b.voter_id) - isMe(a.voter_id)) || String(a.updated_at).localeCompare(String(b.updated_at)));
     if (!sorted.length) { list.appendChild(el("p", "qotd-empty", emptyText || "No answers yet. Be the first!")); return; }
+    if (locked) { // like lunch results: answer first, then see everyone else's (placeholders only, no real text on the page)
+      const n = sorted.length, box = el("li", "qlocked");
+      const fakes = el("div", "qlocked-rows");
+      for (let i = 0; i < Math.min(n, 3); i++) { const f = el("div", "qfake"); f.append(el("i", "qfake-av"), el("i", "qfake-l1"), el("i", "qfake-l2")); f.style.setProperty("--w", (55 + ((i * 23) % 35)) + "%"); fakes.appendChild(f); }
+      box.append(fakes, el("p", "qlocked-msg", "Share your answer to see what " + (n === 1 ? "1 coworker" : n + " coworkers") + " said"));
+      list.appendChild(box); return;
+    }
     sorted.forEach((a) => {
       const li = el("li"); const mid = el("div");
       const who = el("div", "who", isMe(a.voter_id) ? "You" : (a.voter_name || "A coworker"));
       if (newIds.has(a.day + "|" + a.voter_id)) { li.classList.add("is-new"); who.appendChild(el("span", "new-tag", "New")); }
       mid.append(who, el("div", "ans", a.answer));
+      if (repliesOn) {
+        const key = a.day + "|" + a.voter_id;
+        const reps = qReplies.filter((r) => r.day === a.day && r.answer_voter_id === a.voter_id).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
+        if (reps.length) {
+          const ul = el("ul", "replies");
+          reps.forEach((r) => {
+            const rl = el("li"); if (newIds.has("r" + r.id)) rl.classList.add("is-new");
+            const rw = el("span", "reply-who", isMe(r.voter_id) ? "You" : (r.voter_name || "A coworker"));
+            if (newIds.has("r" + r.id)) rw.appendChild(el("span", "new-tag", "New"));
+            rl.append(rw, el("span", "reply-text", r.reply)); ul.appendChild(rl);
+          });
+          mid.appendChild(ul);
+        }
+        if (replyOpen === key) {
+          const f = el("form", "reply-form"); f.dataset.key = key;
+          const inp = el("input"); inp.type = "text"; inp.maxLength = 200; inp.placeholder = "Reply to " + (isMe(a.voter_id) ? "yourself" : (a.voter_name || "them")) + "…";
+          inp.setAttribute("aria-label", "Your reply"); inp.autocomplete = "off"; inp.value = replyDrafts[key] || "";
+          inp.addEventListener("input", () => { replyDrafts[key] = inp.value; });
+          inp.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); replyOpen = null; renderQotd(); } });
+          const send = el("button", "btn primary small", "Reply"); send.type = "submit";
+          const st = el("span", "status"); st.setAttribute("role", "status");
+          f.append(inp, send, st);
+          f.addEventListener("submit", (e) => { e.preventDefault(); sendReply(a, inp, send, st); });
+          mid.appendChild(f);
+        } else {
+          const rb = el("button", "linkbtn subtle reply-btn", "Reply"); rb.type = "button";
+          rb.addEventListener("click", () => { replyOpen = key; renderQotd(); const i = document.querySelector('.reply-form[data-key="' + key + '"] input'); if (i) i.focus(); });
+          mid.appendChild(rb);
+        }
+      }
       li.append(avatar(a.voter_name, a.voter_id), mid); list.appendChild(li);
     });
   }
+  async function sendReply(a, inp, btn, st) {
+    const text = inp.value.trim().slice(0, 200), name = knownName().slice(0, 40);
+    if (!text) { st.className = "status err"; st.textContent = "Type a reply first."; return; }
+    if (!name) { openDrawer(false); askWho("Tell us your name first, then come back to reply."); return; }
+    btn.disabled = true; st.className = "status"; st.textContent = "Sending…";
+    const row = { day: a.day, answer_voter_id: a.voter_id, voter_id: voterId, voter_name: name, reply: text };
+    const { data, error } = await state.sb.from("answer_replies").insert(row).select();
+    btn.disabled = false;
+    if (error) { st.className = "status err"; st.textContent = "Didn't send. Try again."; return; }
+    const saved = (data && data[0]) || Object.assign({ id: "local-" + Date.now(), created_at: new Date().toISOString() }, row);
+    mergeRow(qReplies, saved, ["id"]);
+    const key = a.day + "|" + a.voter_id; delete replyDrafts[key]; replyOpen = null;
+    renderQotd();
+  }
   function renderQotd() {
+    const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest(".reply-form");
+    const typingKey = typing ? typing.dataset.key : null, caret = typing ? document.activeElement.selectionStart : 0;
+    renderQotdInner();
+    if (typingKey) { const i = document.querySelector('.reply-form[data-key="' + typingKey + '"] input'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(caret, caret); } }
+  }
+  function renderQotdInner() {
     const KEY = weekKey(today), QUESTION = KEY ? questionFor(KEY) : "";
     const pastDays = allQuestionDays().filter((d) => d !== KEY && d <= today).reverse();
     // The tab only shows when there's something to see (and answers are set up).
@@ -1268,9 +1330,13 @@
     const mine = todays.find((a) => isMe(a.voter_id));
     // "New" for a question you haven't opened yet, "N new" for coworkers' answers since you last looked.
     const drawerOpen = !$("qDrawer").hidden;
-    if (drawerOpen && KEY) { if (readSeen().key === KEY) unseen(KEY, todays).answers.forEach((a) => newIds.add(a.day + "|" + a.voter_id)); markSeen(KEY, todays); }
-    const fresh = KEY && !drawerOpen ? unseen(KEY, todays) : { question: false, answers: [] };
-    const badge = fresh.question ? "New" : fresh.answers.length ? fresh.answers.length + " new" : "";
+    if (drawerOpen && KEY) {
+      if (readSeen().key === KEY) { const u = unseen(KEY, todays); u.answers.forEach((a) => newIds.add(a.day + "|" + a.voter_id)); u.replies.forEach((r) => newIds.add("r" + r.id)); }
+      markSeen(KEY, todays);
+    }
+    const fresh = KEY && !drawerOpen ? unseen(KEY, todays) : { question: false, answers: [], replies: [] };
+    const freshN = fresh.answers.length + fresh.replies.length;
+    const badge = fresh.question ? "New" : freshN ? freshN + " new" : "";
     if ($("qTabNew").textContent !== badge) $("qTabNew").textContent = badge;
     $("qTabNew").hidden = !badge;
     // Header chip: only while this week's question is still unanswered.
@@ -1282,13 +1348,13 @@
     }
     $("qTabDot").hidden = !(QUESTION && !mine) || !!badge;
     if (!$("qMore").hidden && (state.day !== qMoreDay || (mine && !qMoreSharing && !$("qMoreAsk").hidden))) $("qMore").hidden = true;
-    $("qTab").setAttribute("aria-label", "Question of the week" + (fresh.question ? " (new question)" : fresh.answers.length ? " (" + badge + " answer" + (fresh.answers.length === 1 ? "" : "s") + ")" : QUESTION && !mine ? " (not answered yet)" : ""));
+    $("qTab").setAttribute("aria-label", "Question of the week" + (fresh.question ? " (new question)" : freshN ? " (" + badge + ")" : QUESTION && !mine ? " (not answered yet)" : ""));
     $("qotdCard").hidden = !QUESTION; $("qotdNone").hidden = !!QUESTION;
     if (QUESTION) {
       $("qotdQuestion").textContent = QUESTION;
       if (document.activeElement !== $("qotdInput") && !$("qotdInput").dataset.dirty) $("qotdInput").value = mine ? mine.answer : "";
       $("qotdSave").textContent = mine ? "Update" : "Share";
-      answerList($("qotdList"), todays);
+      answerList($("qotdList"), todays, null, !mine); // hidden until you answer
     }
     $("qPast").hidden = !pastDays.length;
     const past = $("qPastList"), open = new Set([...past.querySelectorAll("details[open]")].map((d) => d.dataset.day));
@@ -1355,7 +1421,7 @@
   $("qChip").addEventListener("click", () => openDrawer(true));
   $("qClose").addEventListener("click", () => openDrawer(false));
   $("qBackdrop").addEventListener("click", () => openDrawer(false));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("qDrawer").hidden) openDrawer(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("qDrawer").hidden && !e.target.closest(".reply-form")) openDrawer(false); });
   $("qotdInput").addEventListener("input", () => { $("qotdInput").dataset.dirty = "1"; });
   $("qotdForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1375,6 +1441,8 @@
     const q = await state.sb.from("questions").select("day, question");
     if (!q.error) { dbQuestions = {}; q.data.forEach((r) => { dbQuestions[r.day] = r.question; }); }
     renderAdmin();
+    const rr = await state.sb.from("answer_replies").select("id, day, answer_voter_id, voter_id, voter_name, reply, created_at").limit(5000);
+    repliesOn = !rr.error; qReplies = rr.error ? [] : rr.data; // from 010_answer_replies.sql
     const { data, error } = await state.sb.from("answers").select("day, voter_id, voter_name, answer, updated_at").limit(5000);
     qotdOn = !error; // from 008_question_of_the_day.sql
     qotdAnswers = error ? [] : data;
@@ -1516,6 +1584,9 @@
     .on("postgres_changes", { event: "*", schema: "public", table: "questions" }, () => { loadQotd(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "answers" }, (p) => {
       if (p.new && p.new.day) { mergeRow(qotdAnswers, p.new, ["day", "voter_id"]); renderQotd(); }
+    })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "answer_replies" }, (p) => {
+      if (p.new && p.new.id) { mergeRow(qReplies, p.new, ["id"]); renderQotd(); }
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "days" }, (p) => {
       if (p.new && p.new.day) { state.days[p.new.day] = p.new.lunch; render(); }
