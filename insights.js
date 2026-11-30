@@ -3,6 +3,11 @@
 (function () {
   "use strict";
 
+  // Ranking score that accounts for how many ratings a lunch got: the average, pulled toward the
+  // office-wide average as if every lunch started with PRIOR "average" ratings. One 5 can't outrank ten 4.6s.
+  const PRIOR = 6;
+  function weighted(sum, n, mean) { return n ? (PRIOR * mean + sum) / (PRIOR + n) : mean; }
+
   // People can vote from more than one browser, so the same typed name counts as one person.
   function personKey(id, name) {
     const n = (name || "").trim().toLowerCase();
@@ -50,7 +55,8 @@
       const s = dayStats[v.day] || (dayStats[v.day] = { sum: 0, n: 0 });
       s.sum += v.stars; s.n++;
     });
-    Object.values(dayStats).forEach((s) => { s.avg = s.sum / s.n; });
+    const officeMean = votes.length ? votes.reduce((t, v) => t + v.stars, 0) / votes.length : 3;
+    Object.values(dayStats).forEach((s) => { s.avg = s.sum / s.n; s.score = weighted(s.sum, s.n, officeMean); });
 
     // ---------- streaks ----------
     // Consecutive lunch days someone rated or marked themselves out. Today doesn't break a streak until it's over.
@@ -124,8 +130,8 @@
       const hiddenCount = lunchDays.filter((d) => inWeek.has(d) && isHidden(d) && dayStats[d]).length;
       const rated = shownDays.filter((d) => dayStats[d]);
 
-      const lunches = rated.map((d) => ({ day: d, name: lunchName(d), avg: dayStats[d].avg, n: dayStats[d].n }));
-      const byAvg = lunches.slice().sort((a, b) => b.avg - a.avg || b.n - a.n);
+      const lunches = rated.map((d) => ({ day: d, name: lunchName(d), avg: dayStats[d].avg, n: dayStats[d].n, score: dayStats[d].score }));
+      const byAvg = lunches.slice().sort((a, b) => b.score - a.score || b.n - a.n); // weighted by number of ratings
       const best = byAvg[0] || null;
       const worst = byAvg.length > 1 ? byAvg[byAvg.length - 1] : null;
 
@@ -183,5 +189,5 @@
     return { streakFor, myStreak: me ? streaks.get(me.key) || 0 : 0, taste, recap };
   }
 
-  window.LunchInsights = { build };
+  window.LunchInsights = { build, weighted, PRIOR };
 })();

@@ -818,10 +818,13 @@
       const g = groups[key] || (groups[key] = { name, days: [], ratings: [] });
       g.days.push(d); g.ratings.push(...rs);
     });
-    const rows = Object.values(groups).map((g) => ({ ...g, avg: avg(g.ratings) }))
-      .sort((a, b) => b.avg - a.avg || b.ratings.length - a.ratings.length);
+    // Ranked by average weighted by number of ratings (see LunchInsights.weighted), so a single 5 doesn't top the board.
+    const officeMean = state.votes.length ? avg(state.votes) : 3;
+    const score = (g) => window.LunchInsights ? LunchInsights.weighted(g.ratings.reduce((t, x) => t + x.stars, 0), g.ratings.length, officeMean) : avg(g.ratings);
+    const rows = Object.values(groups).map((g) => ({ ...g, avg: avg(g.ratings), score: score(g) }))
+      .sort((a, b) => b.score - a.score || b.ratings.length - a.ratings.length);
     const hiddenNote = hiddenDays ? '<p class="empty-note board-note">' + (hiddenDays === 1 ? "1 recent lunch joins" : hiddenDays + " recent lunches join") + " the leaderboard once you've rated " + (hiddenDays === 1 ? "it" : "them") + ".</p>" : "";
-    if (!rows.length) { body.innerHTML = '<p class="empty-note">Lunches show up here, ranked by average biscuits, once people start rating them.</p>' + hiddenNote; return; }
+    if (!rows.length) { body.innerHTML = '<p class="empty-note">Lunches show up here, ranked by average biscuits (weighted by how many ratings each got), once people start rating them.</p>' + hiddenNote; return; }
     const table = document.createElement("table"); table.className = "board";
     table.innerHTML = '<thead><tr><th>#</th><th>Lunch</th><th style="text-align:right">Avg</th></tr></thead>';
     const tb = document.createElement("tbody");
@@ -841,7 +844,8 @@
       tdD.appendChild(sm);
       const sp = spreadOf(r.ratings);
       tdD.appendChild(scoreStrip(r.avg, sp.lo, sp.hi, "Average " + r.avg.toFixed(1) + " · lowest " + sp.lo + " · highest " + sp.hi + "\n" +
-        r.ratings.length + " rating" + (r.ratings.length > 1 ? "s" : "") + (r.days.length > 1 ? " across " + r.days.length + " visits" : "")));
+        r.ratings.length + " rating" + (r.ratings.length > 1 ? "s" : "") + (r.days.length > 1 ? " across " + r.days.length + " visits" : "") +
+        " · ranking score " + r.score.toFixed(2)));
       const tdA = document.createElement("td"); tdA.className = "avg";
       const av = document.createElement("span"); av.textContent = r.avg.toFixed(1); av.appendChild(cookieEl(true, { dots: false }));
       av.setAttribute("aria-label", r.avg.toFixed(1) + " out of 5"); tdA.appendChild(av);
@@ -857,6 +861,8 @@
     table.appendChild(tb);
     body.replaceChildren(table);
     playOnce(body, rows.map((r) => r.name).join("|") + "|" + hiddenDays);
+    body.insertAdjacentHTML("beforeend", '<p class="empty-note board-note">Ranked by average, weighted by number of ratings: a lunch with only a few ratings is pulled toward the office average (' +
+      officeMean.toFixed(1) + ") until more people weigh in.</p>");
     if (hiddenNote) body.insertAdjacentHTML("beforeend", hiddenNote);
   }
 
@@ -914,7 +920,7 @@
     }
     if (r.best) {
       const pod = el("div", "podium");
-      const card = (cls, label, x) => { const d = el("div", cls); d.append(el("span", "eyebrow", label), el("span", "big-name", x.name), el("span", "detail", x.avg.toFixed(1) + " biscuits · " + short(x.day))); return d; };
+      const card = (cls, label, x) => { const d = el("div", cls); d.append(el("span", "eyebrow", label), el("span", "big-name", x.name), el("span", "detail", x.avg.toFixed(1) + " biscuits · " + x.n + (x.n === 1 ? " rating · " : " ratings · ") + short(x.day))); return d; };
       pod.appendChild(card("best", "Lunch of the week", r.best));
       if (r.worst) pod.appendChild(card("worst", "Biggest letdown", r.worst));
       body.appendChild(pod);
