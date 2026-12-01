@@ -710,7 +710,7 @@
       const st = state.ins ? state.ins.streakFor(r.voter_id, r.voter_name) : 0;
       if (st >= 2) { const c = document.createElement("span"); c.className = "streak-chip"; c.textContent = "🔥 " + st; c.title = st + " lunches in a row"; who.appendChild(c); }
       li.style.setProperty("--i", list.children.length);
-      li.append(avatar(r.voter_name, r.voter_id), mid, sc); list.appendChild(li);
+      li.append(personAvatar(r.voter_name, r.voter_id), mid, sc); list.appendChild(li);
     });
     renderAtHome(body);
   }
@@ -733,7 +733,7 @@
       mid.append(whoA, el("div", "had", a.ate));
       if (state.canGhost && a.ghost) { const gv = el("div", "ghostvote", "ghost vote"); gv.appendChild(ghostMini(a.ghost)); mid.appendChild(gv); }
       if (state.oooOn) mid.appendChild(oooVoteRow(a));
-      li.append(avatar(a.voter_name, a.voter_id), mid); ul.appendChild(li);
+      li.append(personAvatar(a.voter_name, a.voter_id), mid); ul.appendChild(li);
     });
     const quiet = out.length - shared.length;
     if (quiet) box.appendChild(el("p", "pending", quiet + " more " + (quiet === 1 ? "was" : "were") + " out and didn't say what they had."));
@@ -1084,6 +1084,15 @@
     const b = el("button", "who-link", label); b.type = "button";
     b.title = "See " + (label === "You" ? "your" : label + "'s") + " taste profile";
     b.addEventListener("click", (e) => { e.stopPropagation(); openProfile(key, b); });
+    return b;
+  }
+  // The picture next to a name opens the same profile (the name is the keyboard stop, so this one is skipped by Tab).
+  function personAvatar(name, id) {
+    const av = avatar(name, id), key = state.ins && state.ins.keyOf ? state.ins.keyOf(id, name) : null;
+    if (!key) return av;
+    const b = el("button", "av-link"); b.type = "button"; b.tabIndex = -1; b.setAttribute("aria-hidden", "true");
+    b.title = "See " + (isMe(id) ? "your" : (name || "their") + "'s") + " taste profile";
+    b.appendChild(av); b.addEventListener("click", (e) => { e.stopPropagation(); openProfile(key, b); });
     return b;
   }
   const nameEl = (label, id, name) => personButton(label, state.ins && state.ins.keyOf ? state.ins.keyOf(id, name) : null);
@@ -1469,7 +1478,7 @@
           mid.appendChild(rb);
         }
       }
-      li.append(avatar(a.voter_name, a.voter_id), mid); list.appendChild(li);
+      li.append(personAvatar(a.voter_name, a.voter_id), mid); list.appendChild(li);
     });
   }
   async function sendReply(a, inp, btn, st) {
