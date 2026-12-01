@@ -1293,12 +1293,23 @@
       sw.appendChild(b);
     });
     const em = el("div", "pic-emoji"); em.setAttribute("role", "radiogroup"); em.setAttribute("aria-label", "Emoji");
-    ["", ...PIC_EMOJI].forEach((e) => {
+    // An emoji typed below that isn't in the grid shows up first, already picked.
+    const extra = picDraft.emoji && !PIC_EMOJI.includes(picDraft.emoji) ? [picDraft.emoji] : [];
+    ["", ...extra, ...PIC_EMOJI].forEach((e) => {
       const b = el("button", "pic-em" + (e ? "" : " initials"), e || (P.realName || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase());
       b.type = "button"; b.title = e ? "Use " + e : "Just my initials";
       b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(picDraft.emoji === e)); b.setAttribute("aria-label", e || "Initials");
       b.addEventListener("click", () => { picDraft.emoji = e; renderProfile(); });
       em.appendChild(b);
+    });
+    // Any emoji at all: type or paste it with the device's own emoji keyboard (pages can't list those).
+    const any = el("input", "pic-any"); any.type = "text"; any.placeholder = "Or type any emoji…"; any.autocomplete = "off";
+    any.setAttribute("aria-label", "Type any emoji"); any.setAttribute("enterkeyhint", "done");
+    const anyNote = el("span", "pic-any-note", "Tip: on a laptop, press Win + . (Windows) or Ctrl + Cmd + Space (Mac) to open the emoji keyboard.");
+    any.addEventListener("input", () => {
+      const e = lastEmoji(any.value);
+      if (!e) return;
+      picDraft.emoji = e; picFocusAny = true; renderProfile();
     });
     const row = el("div", "pic-actions"), save = el("button", "btn primary", "Save picture"), cancel = el("button", "linkbtn subtle", "Cancel"), st = el("span", "status");
     save.type = "button"; cancel.type = "button"; st.setAttribute("role", "status");
@@ -1315,8 +1326,19 @@
       rerenderPeople();
     });
     row.append(save, cancel, st);
-    box.append(el("span", "pic-label", "Color"), sw, el("span", "pic-label", "Emoji"), em, row);
+    box.append(el("span", "pic-label", "Color"), sw, el("span", "pic-label", "Emoji"), em, any, anyNote, row);
+    if (picFocusAny) { picFocusAny = false; requestAnimationFrame(() => any.focus({ preventScroll: true })); }
     return box;
+  }
+  let picFocusAny = false;
+  // The last whole emoji in some text (keeps skin tones, flags and family sequences together), or "".
+  function lastEmoji(text) {
+    const isEmoji = (g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g) && [...g].length <= 16;
+    let parts;
+    try { parts = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map((x) => x.segment); }
+    catch (e) { parts = text.match(/\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*|\p{Regional_Indicator}{2}/gu) || []; }
+    for (let i = parts.length - 1; i >= 0; i--) if (isEmoji(parts[i])) return parts[i];
+    return "";
   }
   // Their question-of-the-week answers you're allowed to see (this week's only once you've answered it yourself).
   function profileAnswers(P) {

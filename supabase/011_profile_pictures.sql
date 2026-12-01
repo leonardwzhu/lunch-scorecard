@@ -6,9 +6,13 @@ create table if not exists public.profile_pictures (
   name_key   text primary key check (name_key = lower(trim(name_key)) and char_length(name_key) between 1 and 40),
   voter_id   text not null check (char_length(voter_id) between 8 and 64), -- the browser that last changed it
   color      text not null check (color ~ '^#[0-9a-f]{6}$'),
-  emoji      text not null default '' check (char_length(emoji) <= 8),        -- '' means show initials
+  emoji      text not null default '',                                         -- '' means show initials
   updated_at timestamptz not null default now()
 );
+
+-- Room for any single emoji, including skin tones, flags and family sequences.
+alter table public.profile_pictures drop constraint if exists profile_pictures_emoji_check;
+alter table public.profile_pictures add constraint profile_pictures_emoji_check check (char_length(emoji) <= 16);
 
 create or replace function public.profile_pictures_touch() returns trigger
 language plpgsql as $$

@@ -434,6 +434,10 @@ textarea { resize: vertical; min-height: 48px; }
 .pic-em.initials { font: 800 0.78rem var(--body); color: var(--muted); }
 .pic-em:hover { border-color: var(--line); }
 .pic-em[aria-checked="true"] { border-color: var(--pc, var(--caramel)); background: color-mix(in srgb, var(--pc, var(--caramel)) 18%, var(--card)); }
+.pic-any { font: inherit; font-size: 0.95rem; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+.pic-any:focus { border-color: var(--pc, var(--caramel)); outline: none; }
+.pic-any-note { font-size: 0.75rem; color: var(--muted); margin-top: -4px; }
+@media (hover: none) { .pic-any-note { display: none; } } /* phones already have an emoji key */
 .pic-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 .p-people { display: flex; flex-wrap: wrap; gap: 8px; }
 .p-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card);
