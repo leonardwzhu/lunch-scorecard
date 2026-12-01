@@ -410,6 +410,31 @@ textarea { resize: vertical; min-height: 48px; }
 .p-quote q { display: block; font: italic 500 1rem/1.4 var(--display); quotes: "\201C" "\201D"; overflow-wrap: anywhere; }
 .p-quote-meta { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .p-hero, .p-sec, .p-mascot, .p-dist .bar i { animation: none; } }
+/* a person's chosen color carries through their profile */
+.p-themed .p-hero { background: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .14) 1.2px, transparent 1.6px) 0 0 / 14px 14px,
+  linear-gradient(140deg, color-mix(in srgb, var(--pc) 70%, #fff3e3) 0%, var(--pc) 70%, color-mix(in srgb, var(--pc) 80%, #000) 100%); }
+.p-themed .p-badge { border-color: color-mix(in srgb, var(--pc) 45%, transparent); }
+.p-themed .p-badge-title, .p-themed .p-person-pct { color: color-mix(in srgb, var(--pc) 80%, var(--ink)); }
+.p-themed .p-dist .bar i { background: linear-gradient(90deg, color-mix(in srgb, var(--pc) 60%, #fff3e3), var(--pc)); }
+.p-themed .p-quote { border-left-color: var(--pc); }
+.p-themed .p-qa li::before { background: color-mix(in srgb, var(--pc) 20%, var(--card)); color: var(--pc); }
+.p-themed .p-list.fav li, .p-themed .p-list.least li { background: color-mix(in srgb, var(--pc) 7%, var(--bg)); }
+.avatar.has-emoji { font-size: 1.15em; line-height: 1; }
+.p-av.has-emoji { font-size: 1.9rem; }
+.p-edit-btn { align-self: flex-start; padding: 6px 12px; border-radius: 999px; border: 1.5px solid rgba(255, 248, 239, .6); background: rgba(255, 248, 239, .12); color: #fff; font: 600 0.82rem var(--body); cursor: pointer; }
+.p-edit-btn:hover, .p-edit-btn:focus-visible { background: rgba(255, 248, 239, .25); outline: none; }
+.p-editor { padding: 14px; border-radius: 16px; background: var(--bg); }
+.pic-label { font-size: 0.82rem; font-weight: 700; color: var(--ink); }
+.pic-swatches { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.pic-swatch { aspect-ratio: 1; border-radius: 50%; border: none; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); transition: transform .12s; }
+.pic-swatch:hover { transform: scale(1.08); }
+.pic-swatch[aria-checked="true"] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink); }
+.pic-emoji { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; }
+.pic-em { aspect-ratio: 1; border-radius: 10px; border: 1.5px solid transparent; background: var(--card); font-size: 1.25rem; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.pic-em.initials { font: 800 0.78rem var(--body); color: var(--muted); }
+.pic-em:hover { border-color: var(--line); }
+.pic-em[aria-checked="true"] { border-color: var(--pc, var(--caramel)); background: color-mix(in srgb, var(--pc, var(--caramel)) 18%, var(--card)); }
+.pic-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 .p-people { display: flex; flex-wrap: wrap; gap: 8px; }
 .p-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card);
   font: 600 0.85rem var(--body); color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s; }
@@ -884,7 +909,7 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
           <label class="eyebrow" for="voterName">Your name</label>
           <input type="text" id="voterName" maxlength="40" placeholder="So people know who rated it" autocomplete="name">
         </div>
-        <p class="namechip" id="nameChip" hidden>Rating as <strong id="nameChipText"></strong> · <button class="linkbtn subtle" id="nameChange" type="button">Change</button></p>
+        <p class="namechip" id="nameChip" hidden>Rating as <strong id="nameChipText"></strong> · <button class="linkbtn subtle" id="nameChange" type="button">Change</button><span id="picLink" hidden> · <button class="linkbtn subtle" type="button">Your picture</button></span></p>
         <div class="field">
           <span class="eyebrow">Your rating</span>
           <div class="stars" id="stars" role="radiogroup" aria-label="Your rating"></div>

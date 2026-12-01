@@ -573,12 +573,35 @@
   const avg = (xs) => xs.reduce((a, x) => a + x.stars, 0) / xs.length;
 
   function hue(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+  // ---------- profile pictures (011_profile_pictures.sql): a color + an emoji, matched by name ----------
+  const PIC_COLORS = [["#b8692e", "Caramel"], ["#6b3e26", "Cocoa"], ["#b3322c", "Cherry"], ["#d0634a", "Coral"], ["#c2577a", "Rose"], ["#7a4a8c", "Plum"],
+    ["#4a5fa8", "Blueberry"], ["#2f6f9f", "Ocean"], ["#2c7c74", "Teal"], ["#4e7a35", "Matcha"], ["#b8860b", "Honey"], ["#4a5563", "Slate"]];
+  const PIC_EMOJI = ["🍕", "🍔", "🌮", "🍣", "🍜", "🥗", "🥐", "🍩", "🍪", "🧁", "🍦", "🥑", "🌶️", "🍓", "🍋", "🍉", "☕", "🧋", "🍿", "🥨",
+    "🐶", "🐱", "🦊", "🐼", "🐸", "🦄", "🐙", "🌻", "🌈", "⭐", "🔥", "🎸", "⚽", "🎮", "🚀", "👾", "😎", "🤠", "🥳", "🤖"];
+  let pics = {}, picsOn = false, picDraft = null;
+  const picKey = (name) => (name || "").trim().toLowerCase();
+  const picFor = (name) => pics[picKey(name)] || null;
   function avatar(name, id) {
     const el = document.createElement("span"); el.className = "avatar";
-    const h = hue(id); el.style.background = "hsl(" + (8 + (h % 40)) + " " + (35 + (h % 25)) + "% " + (30 + (h % 4) * 6) + "%)";
-    el.textContent = (name || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+    const pic = picFor(name);
+    if (pic) el.style.background = pic.color;
+    else { const h = hue(id); el.style.background = "hsl(" + (8 + (h % 40)) + " " + (35 + (h % 25)) + "% " + (30 + (h % 4) * 6) + "%)"; }
+    if (pic && pic.emoji) { el.textContent = pic.emoji; el.classList.add("has-emoji"); }
+    else el.textContent = (name || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
     el.setAttribute("aria-hidden", "true");
     return el;
+  }
+  async function loadPics() {
+    if (!state.sb) return;
+    const { data, error } = await state.sb.from("profile_pictures").select("name_key, color, emoji");
+    picsOn = !error; pics = {};
+    if (!error) data.forEach((r) => { pics[r.name_key] = { color: r.color, emoji: r.emoji }; });
+    rerenderPeople();
+  }
+  function rerenderPeople() { if (state.loaded) render(); renderQotd(); renderProfile(); renderPicLink(); }
+  function renderPicLink() { // "Your picture" next to "Rating as …" once you have a profile to show it in
+    const key = state.ins && state.ins.keyOf ? state.ins.keyOf(voterId, knownName()) : null;
+    $("picLink").hidden = !(picsOn && key && knownName());
   }
 
   function render() {
@@ -599,7 +622,7 @@
 
     computeInsights();
     renderName(); renderLunchNames();
-    renderCal(); renderSync(); renderAway(); renderStreak(); renderTally(); renderBoard(); renderRecap(); renderTaste(); renderProfile(); renderShare();
+    renderCal(); renderSync(); renderAway(); renderStreak(); renderTally(); renderBoard(); renderRecap(); renderTaste(); renderProfile(); renderPicLink(); renderShare();
   }
 
   // "8 ratings" / "2 out of office": hover, focus or tap to see who. Names only, never scores.
@@ -1095,6 +1118,12 @@
     b.appendChild(av); b.addEventListener("click", (e) => { e.stopPropagation(); openProfile(key, b); });
     return b;
   }
+  $("picLink").addEventListener("click", () => {
+    const key = state.ins && state.ins.keyOf ? state.ins.keyOf(voterId, knownName()) : null;
+    if (!key) return;
+    const p = picFor(knownName()); picDraft = { color: p ? p.color : PIC_COLORS[0][0], emoji: p ? p.emoji : "" };
+    openProfile(key, $("picLink"));
+  });
   const nameEl = (label, id, name) => personButton(label, state.ins && state.ins.keyOf ? state.ins.keyOf(id, name) : null);
   function openProfile(key, opener) {
     profileKey = key; profileOpener = opener || null;
@@ -1103,6 +1132,7 @@
     setTimeout(() => $("pClose").focus({ preventScroll: true }), 50);
   }
   function closeProfile() {
+    picDraft = null;
     $("pDrawer").hidden = true; $("pBackdrop").hidden = true; profileKey = null;
     if (profileOpener && document.contains(profileOpener)) profileOpener.focus({ preventScroll: true });
   }
@@ -1114,7 +1144,12 @@
     if (!P) { closeProfile(); return; }
     const you = P.isMe, they = you ? "you" : "they", their = you ? "your" : "their", They = you ? "You" : P.realName;
     $("pEyebrow").textContent = you ? "Your taste profile" : "Taste profile";
+    const keepScroll = body.scrollTop;
     body.replaceChildren();
+    // Their color themes the whole profile (while editing yours, the preview color does).
+    const myPic = you && picDraft ? picDraft : picFor(P.realName);
+    if (myPic) { body.style.setProperty("--pc", myPic.color); body.classList.add("p-themed"); }
+    else { body.style.removeProperty("--pc"); body.classList.remove("p-themed"); }
     const sec = (title, cls) => { const d = el("section", "p-sec" + (cls ? " " + cls : "")); if (title) d.appendChild(el("h3", null, title)); body.appendChild(d); return d; };
     const mini = (n) => { const x = el("span", "ghost-mini"); x.setAttribute("role", "img"); x.setAttribute("aria-label", n + " out of 5 biscuits"); for (let k = 1; k <= 5; k++) x.appendChild(cookieEl(k <= n, { dots: false })); return x; };
     const dayShort = (d) => pretty(d, { month: "short", day: "numeric" });
@@ -1122,7 +1157,10 @@
 
     // Hero: name, numbers at a glance, and a biscuit wearing their average face.
     const hero = el("div", "p-hero"), top = el("div", "p-hero-top"), hn = el("div", "p-hero-name");
-    const av = avatar(P.realName, P.ids[0]); av.classList.add("p-av");
+    let av = avatar(P.realName, P.ids[0]);
+    if (you && picDraft) { av.style.background = picDraft.color; av.textContent = picDraft.emoji || av.textContent; av.classList.toggle("has-emoji", !!picDraft.emoji);
+      if (!picDraft.emoji) av.textContent = (P.realName || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(); }
+    av.classList.add("p-av");
     const h = el("h2", "p-name", you ? "You" : P.realName); h.id = "pName";
     const meta = [P.rated + (P.rated === 1 ? " lunch rated" : " lunches rated")];
     if (P.streak >= 2) meta.push("🔥 " + P.streak + " in a row");
@@ -1132,8 +1170,15 @@
     hero.appendChild(top);
     if (P.style) { const st = el("div", "p-style"); st.append(el("span", "p-style-title", P.style.title), el("span", "p-style-why", P.style.why)); hero.appendChild(st); }
     else if (P.rated) hero.appendChild(el("div", "p-style-why", "A rating style shows up after 3 rated lunches."));
+    if (you && picsOn && !picDraft) {
+      const eb = el("button", "p-edit-btn", "Change your picture"); eb.type = "button";
+      eb.addEventListener("click", () => { const p = picFor(P.realName); picDraft = { color: p ? p.color : PIC_COLORS[0][0], emoji: p ? p.emoji : "" }; renderProfile(); });
+      hero.appendChild(eb);
+    }
     body.appendChild(hero);
+    if (you && picDraft) body.appendChild(picEditor(P));
 
+    requestAnimationFrame(() => { body.scrollTop = keepScroll; });
     const qa = profileAnswers(P);
     if (!P.rated && !qa.length) { body.appendChild(el("p", "empty-note", (you ? "You haven't" : P.realName + " hasn't") + " rated any lunches you can see yet.")); return; }
 
@@ -1236,6 +1281,42 @@
       if (P.bestReview) s6.appendChild(quote(P.bestReview, true));
       P.reviews.filter((r) => !P.bestReview || r.day !== P.bestReview.day).forEach((r) => s6.appendChild(quote(r, false)));
     }
+  }
+  function picEditor(P) {
+    const box = el("section", "p-sec p-editor");
+    box.appendChild(el("h3", null, "Your picture"));
+    const sw = el("div", "pic-swatches"); sw.setAttribute("role", "radiogroup"); sw.setAttribute("aria-label", "Color");
+    PIC_COLORS.forEach(([c, label]) => {
+      const b = el("button", "pic-swatch"); b.type = "button"; b.style.background = c; b.title = label;
+      b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(picDraft.color === c)); b.setAttribute("aria-label", label);
+      b.addEventListener("click", () => { picDraft.color = c; renderProfile(); });
+      sw.appendChild(b);
+    });
+    const em = el("div", "pic-emoji"); em.setAttribute("role", "radiogroup"); em.setAttribute("aria-label", "Emoji");
+    ["", ...PIC_EMOJI].forEach((e) => {
+      const b = el("button", "pic-em" + (e ? "" : " initials"), e || (P.realName || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase());
+      b.type = "button"; b.title = e ? "Use " + e : "Just my initials";
+      b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(picDraft.emoji === e)); b.setAttribute("aria-label", e || "Initials");
+      b.addEventListener("click", () => { picDraft.emoji = e; renderProfile(); });
+      em.appendChild(b);
+    });
+    const row = el("div", "pic-actions"), save = el("button", "btn primary", "Save picture"), cancel = el("button", "linkbtn subtle", "Cancel"), st = el("span", "status");
+    save.type = "button"; cancel.type = "button"; st.setAttribute("role", "status");
+    cancel.addEventListener("click", () => { picDraft = null; renderProfile(); });
+    save.addEventListener("click", async () => {
+      const name = knownName();
+      if (!name) { closeProfile(); askWho("Tell us your name first, then pick your picture."); return; }
+      save.disabled = true; st.className = "status"; st.textContent = "Saving…";
+      const row2 = { name_key: picKey(name), voter_id: voterId, color: picDraft.color, emoji: picDraft.emoji };
+      const { error } = await state.sb.from("profile_pictures").upsert(row2, { onConflict: "name_key" });
+      save.disabled = false;
+      if (error) { st.className = "status err"; st.textContent = "Didn't save. Try again."; return; }
+      pics[row2.name_key] = { color: row2.color, emoji: row2.emoji }; picDraft = null;
+      rerenderPeople();
+    });
+    row.append(save, cancel, st);
+    box.append(el("span", "pic-label", "Color"), sw, el("span", "pic-label", "Emoji"), em, row);
+    return box;
   }
   // Their question-of-the-week answers you're allowed to see (this week's only once you've answered it yourself).
   function profileAnswers(P) {
@@ -1749,7 +1830,7 @@
 
   const timer = setTimeout(() => { if (!state.loaded) banner("Results are taking a while to load. They'll appear as soon as they arrive."); }, 10000);
   loadAll().finally(() => clearTimeout(timer));
-  loadQotd().then(checkAdmin);
+  loadQotd().then(checkAdmin).then(loadPics);
 
   // Live updates while the page is open.
   state.sb.channel("lunch")
@@ -1766,6 +1847,9 @@
       if (p.new && p.new.day) { mergeRow(state.reactions, p.new, ["day", "rated_voter_id", "voter_id"]); renderTally(); }
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "questions" }, () => { loadQotd(); })
+    .on("postgres_changes", { event: "*", schema: "public", table: "profile_pictures" }, (p) => {
+      if (p.new && p.new.name_key) { pics[p.new.name_key] = { color: p.new.color, emoji: p.new.emoji }; rerenderPeople(); }
+    })
     .on("postgres_changes", { event: "*", schema: "public", table: "answers" }, (p) => {
       if (p.new && p.new.day) { mergeRow(qotdAnswers, p.new, ["day", "voter_id"]); renderQotd(); }
     })
