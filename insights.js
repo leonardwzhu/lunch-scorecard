@@ -87,7 +87,7 @@
       people.forEach((p) => {
         if (p === me) return;
         const c = compare(me, p);
-        if (c && c.shared >= MIN_SHARED) mine.push({ name: display(p), ...c });
+        if (c && c.shared >= MIN_SHARED) mine.push({ name: display(p), key: p.key, ...c });
       });
       mine.sort((x, y) => x.gap - y.gap || y.shared - x.shared);
     }
@@ -186,7 +186,59 @@
       return { monday, ranked: byAvg, best, worst, comment, harshest, easiest, contrarian, agreed, hot, lunches: rated.length, ratings: weekVotes.length, outCount, hiddenCount };
     }
 
-    return { streakFor, myStreak: me ? streaks.get(me.key) || 0 : 0, taste, recap };
+    // ---------- taste profiles ----------
+    // One person's rating habits, using only lunches whose results the viewer can already see.
+    function profile(key, lunchName) {
+      const p = people.get(key);
+      if (!p) return null;
+      const seen = votes.filter((v) => !isHidden(v.day));
+      const office = seen.length ? seen.reduce((t, v) => t + v.stars, 0) / seen.length : 3;
+      const rows = [...p.ratings.values()].filter((v) => !isHidden(v.day) && dayStats[v.day]).map((v) => ({
+        day: v.day, name: lunchName(v.day), stars: v.stars, comment: (v.comment || "").trim(),
+        dayAvg: dayStats[v.day].avg, dayN: dayStats[v.day].n, gap: v.stars - dayStats[v.day].avg }));
+      const n = rows.length;
+      const avg = n ? rows.reduce((t, r) => t + r.stars, 0) / n : 0;
+      const offBy = n ? rows.reduce((t, r) => t + Math.abs(r.gap), 0) / n : 0;
+      const dist = [1, 2, 3, 4, 5].map((k) => rows.filter((r) => r.stars === k).length);
+      const newest = (a, b) => b.day.localeCompare(a.day);
+      const favorites = rows.filter((r) => r.stars >= 4).sort((a, b) => b.stars - a.stars || newest(a, b)).slice(0, 3);
+      const least = rows.filter((r) => r.stars <= 2).sort((a, b) => a.stars - b.stars || newest(a, b)).slice(0, 3);
+      // Hot takes: at least a biscuit away from everyone else, on lunches enough people rated to mean something.
+      const hotTakes = rows.filter((r) => r.dayN >= 3 && Math.abs(r.gap) >= 1).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap) || newest(a, b)).slice(0, 3);
+      const reviews = rows.filter((r) => r.comment).sort(newest).slice(0, 3);
+      let match = null;
+      if (me && me !== p) { const c = compare(me, p); if (c) match = { pct: similarity(c.gap), shared: c.shared }; }
+      let twins = [];
+      people.forEach((q) => {
+        if (q === p) return;
+        const c = compare(p, q);
+        if (c && c.shared >= MIN_SHARED) twins.push({ name: display(q), key: q.key, pct: similarity(c.gap), gap: c.gap, shared: c.shared });
+      });
+      twins.sort((a, b) => a.gap - b.gap || b.shared - a.shared);
+      twins = tiedBest(twins, (x) => x.pct);
+      const ids = new Set(p.ids);
+      const agreed = reactions.filter((x) => ids.has(x.rated_voter_id) && !isHidden(x.day)).reduce((t, x) => t + x.value, 0);
+      // A one-line rating personality, compared with the office (needs a few ratings to say anything).
+      const diff = avg - office;
+      let style = null;
+      if (n >= 3) {
+        if (diff >= 0.5) style = { title: "Easy to please", why: "Rates lunches " + diff.toFixed(1) + " biscuits above the office average" };
+        else if (diff <= -0.5) style = { title: "Tough critic", why: "Rates lunches " + (-diff).toFixed(1) + " biscuits below the office average" };
+        else if (offBy >= 1.1) style = { title: "Contrarian", why: "Often sees lunch differently from everyone else" };
+        else if (offBy <= 0.5) style = { title: "Voice of the office", why: "Usually within half a biscuit of everyone else" };
+        else style = { title: "Middle of the road", why: "Rates about the same as the office overall" };
+      }
+      return { key, name: display(p), realName: p.name || "Someone", isMe: p === me, ids: [...p.ids], streak: streaks.get(key) || 0,
+        rated: n, out: [...p.out].filter((d) => !isHidden(d)).length, avg, office, diff, offBy, dist, favorites, least, hotTakes, reviews,
+        match, twins, agreed, style };
+    }
+    // Everyone with something to show, most active first (for the "everyone" row).
+    const everyone = () => [...people.values()].map((p) => ({ key: p.key, name: display(p), realName: p.name, id: [...p.ids][0], isMe: p === me,
+      n: [...p.ratings.keys()].filter((d) => !isHidden(d)).length }))
+      .filter((x) => x.n > 0).sort((a, b) => b.isMe - a.isMe || b.n - a.n || a.name.localeCompare(b.name));
+    const keyOf = (id, name) => { const k = personKey(id, name); return people.has(k) ? k : null; };
+
+    return { streakFor, myStreak: me ? streaks.get(me.key) || 0 : 0, taste, recap, profile, everyone, keyOf };
   }
 
   window.LunchInsights = { build, weighted, PRIOR };

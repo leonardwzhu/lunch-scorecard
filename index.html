@@ -333,6 +333,44 @@ textarea { resize: vertical; min-height: 48px; }
 .qchip-q { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--caramel-deep); color: var(--card); font: 900 0.85rem/1 var(--display); }
 .qchip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qchip-new { flex: none; padding: 3px 8px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 800 0.66rem/1.3 var(--body); font-style: normal; text-transform: uppercase; letter-spacing: 0.05em; }
+/* ---------- taste profiles ---------- */
+.who-link { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left;
+  text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1.5px; text-underline-offset: 3px; transition: text-decoration-color .15s, color .15s; }
+.who-link:hover, .who-link:focus-visible { color: var(--caramel-deep); text-decoration-color: currentColor; outline: none; }
+.p-backdrop { z-index: 44; }
+.profile-drawer { z-index: 45; }
+.p-head { display: flex; align-items: center; gap: 14px; }
+.p-head .avatar { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font: 800 1.15rem var(--body); color: #fff; flex: none; }
+.p-name { margin: 0; font: 900 1.6rem/1.15 var(--display); font-variation-settings: "SOFT" 100; color: var(--ink); overflow-wrap: anywhere; }
+.p-meta { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+.p-style { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--caramel-soft); }
+.p-style-title { font: 800 1.15rem var(--display); color: var(--caramel-deep); }
+.p-style-why { font-size: 0.88rem; color: var(--muted); }
+.profile-drawer .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.p-sec { display: flex; flex-direction: column; gap: 10px; }
+.p-sec h3 { margin: 0; font: 500 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.p-dist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.p-dist li { display: grid; grid-template-columns: 1.4em 1fr 2em; gap: 10px; align-items: center; font-size: 0.85rem; }
+.p-dist .k { font: 600 0.85rem var(--mono); color: var(--muted); text-align: right; }
+.p-dist .bar { height: 12px; border-radius: 6px; background: var(--crumb); overflow: hidden; }
+.p-dist .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--caramel), var(--cookie)); }
+.p-dist .c { font: 500 0.8rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.p-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.p-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.p-list .ln { font-weight: 700; overflow-wrap: anywhere; }
+.p-list .sub { grid-column: 1 / -1; font-size: 0.82rem; color: var(--muted); }
+.p-list .ghost-mini svg { width: 18px; height: 13px; }
+.p-take { margin: 0; font-size: 0.92rem; line-height: 1.45; }
+.p-take b { color: var(--caramel-deep); }
+.p-quote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--caramel); background: var(--bg); border-radius: 0 12px 12px 0; }
+.p-quote q { font: italic 500 1rem/1.4 var(--display); quotes: "\201C" "\201D"; overflow-wrap: anywhere; }
+.p-quote span { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--muted); }
+.p-people { display: flex; flex-wrap: wrap; gap: 8px; }
+.p-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card);
+  font: 600 0.85rem var(--body); color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s; }
+.p-chip:hover, .p-chip:focus-visible { border-color: var(--caramel); background: var(--caramel-soft); outline: none; }
+.p-chip .avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 0.6rem var(--body); color: #fff; }
+.everyone { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
 /* answers stay hidden until you answer */
 .qotd-list li.qlocked { display: block; position: relative; padding: 14px; background: var(--bg); }
 .qlocked-rows { display: flex; flex-direction: column; gap: 12px; filter: blur(3px); opacity: .7; }
@@ -719,6 +757,16 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
         <div id="qPastList"></div>
       </section>
     </div>
+  </aside>
+
+  <!-- Taste profiles: tap anyone's name -->
+  <div class="drawer-backdrop p-backdrop" id="pBackdrop" hidden></div>
+  <aside class="drawer profile-drawer" id="pDrawer" aria-labelledby="pName" hidden>
+    <div class="drawer-head">
+      <span class="eyebrow" id="pEyebrow">Taste profile</span>
+      <button class="iconbtn small drawer-close" id="pClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="drawer-body" id="pBody"></div>
   </aside>
 
   <main class="cols">

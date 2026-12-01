@@ -599,7 +599,7 @@
 
     computeInsights();
     renderName(); renderLunchNames();
-    renderCal(); renderSync(); renderAway(); renderStreak(); renderTally(); renderBoard(); renderRecap(); renderTaste(); renderShare();
+    renderCal(); renderSync(); renderAway(); renderStreak(); renderTally(); renderBoard(); renderRecap(); renderTaste(); renderProfile(); renderShare();
   }
 
   // "8 ratings" / "2 out of office": hover, focus or tap to see who. Names only, never scores.
@@ -700,7 +700,7 @@
       const li = document.createElement("li");
       const mid = document.createElement("div");
       const who = document.createElement("div"); who.className = "who";
-      who.textContent = isMe(r.voter_id) ? "You" : (r.voter_name || "A coworker");
+      who.appendChild(nameEl(isMe(r.voter_id) ? "You" : (r.voter_name || "A coworker"), r.voter_id, r.voter_name));
       mid.appendChild(who);
       if (r.comment) { const n = document.createElement("div"); n.className = "note"; n.textContent = r.comment; mid.appendChild(n); }
       if (state.extras) mid.appendChild(reactionRow(r));
@@ -729,7 +729,8 @@
     shared.forEach((a, i) => {
       const li = el("li"); li.style.setProperty("--i", i);
       const mid = el("div");
-      mid.append(el("div", "who", isMe(a.voter_id) ? "You" : (a.voter_name || "A coworker")), el("div", "had", a.ate));
+      const whoA = el("div", "who"); whoA.appendChild(nameEl(isMe(a.voter_id) ? "You" : (a.voter_name || "A coworker"), a.voter_id, a.voter_name));
+      mid.append(whoA, el("div", "had", a.ate));
       if (state.canGhost && a.ghost) { const gv = el("div", "ghostvote", "ghost vote"); gv.appendChild(ghostMini(a.ghost)); mid.appendChild(gv); }
       if (state.oooOn) mid.appendChild(oooVoteRow(a));
       li.append(avatar(a.voter_name, a.voter_id), mid); ul.appendChild(li);
@@ -1042,7 +1043,7 @@
         const ul = el("ul", "alike");
         t.mine.forEach((m) => {
           const li = el("li"); const bar = el("span", "bar"); const fill = el("i"); fill.style.width = similarity(m.gap) + "%"; bar.appendChild(fill);
-          const nm = el("span", "nm", m.name); nm.appendChild(el("small", null, " · " + m.shared));
+          const nm = el("span", "nm"); nm.append(personButton(m.name, m.key), el("small", null, " · " + m.shared));
           li.append(nm, bar, el("span", "pct", similarity(m.gap) + "%"));
           if (t.twin.names && t.twin.names.includes(m.name)) li.classList.add("top");
           li.title = m.shared + " lunches you both rated"; ul.appendChild(li);
@@ -1062,6 +1063,111 @@
     if (t.closestPair) {
       const p = t.closestPair;
       body.appendChild(el("p", "recap-foot", "Most alike in the office: " + p.label + " (" + similarity(p.gap) + "% alike" + (p.count > 1 ? " each" : " over " + p.shared + " lunches") + ")."));
+    }
+    const all = ins.everyone ? ins.everyone() : [];
+    if (all.length) {
+      const box = el("div", "everyone"), row = el("div", "p-people");
+      box.append(el("span", "eyebrow", "Everyone's taste profiles"), row);
+      all.forEach((x) => {
+        const b = el("button", "p-chip"); b.type = "button"; b.append(avatar(x.realName, x.id), document.createTextNode(x.name));
+        b.title = "See " + (x.isMe ? "your" : x.name + "'s") + " taste profile";
+        b.addEventListener("click", () => openProfile(x.key, b)); row.appendChild(b);
+      });
+      body.appendChild(box);
+    }
+  }
+
+  // ---------- taste profiles: tap anyone's name ----------
+  let profileKey = null, profileOpener = null;
+  function personButton(label, key) {
+    if (!key) return el("span", null, label);
+    const b = el("button", "who-link", label); b.type = "button";
+    b.title = "See " + (label === "You" ? "your" : label + "'s") + " taste profile";
+    b.addEventListener("click", (e) => { e.stopPropagation(); openProfile(key, b); });
+    return b;
+  }
+  const nameEl = (label, id, name) => personButton(label, state.ins && state.ins.keyOf ? state.ins.keyOf(id, name) : null);
+  function openProfile(key, opener) {
+    profileKey = key; profileOpener = opener || null;
+    $("pDrawer").hidden = false; $("pBackdrop").hidden = false;
+    renderProfile(); $("pBody").scrollTop = 0;
+    setTimeout(() => $("pClose").focus({ preventScroll: true }), 50);
+  }
+  function closeProfile() {
+    $("pDrawer").hidden = true; $("pBackdrop").hidden = true; profileKey = null;
+    if (profileOpener && document.contains(profileOpener)) profileOpener.focus({ preventScroll: true });
+  }
+  $("pClose").addEventListener("click", closeProfile);
+  $("pBackdrop").addEventListener("click", closeProfile);
+  function renderProfile() {
+    if (!profileKey || $("pDrawer").hidden || !state.ins || !state.ins.profile) return;
+    const P = state.ins.profile(profileKey, lunchNameOf), body = $("pBody");
+    if (!P) { closeProfile(); return; }
+    const you = P.isMe, they = you ? "you" : "they", their = you ? "your" : "their";
+    $("pEyebrow").textContent = you ? "Your taste profile" : "Taste profile";
+    body.replaceChildren();
+    const sec = (title) => { const d = el("section", "p-sec"); d.appendChild(el("h3", null, title)); body.appendChild(d); return d; };
+    const mini = (n) => { const s = el("span", "ghost-mini"); s.setAttribute("role", "img"); s.setAttribute("aria-label", n + " out of 5 biscuits"); for (let k = 1; k <= 5; k++) s.appendChild(cookieEl(k <= n, { dots: false })); return s; };
+    const dayShort = (d) => pretty(d, { month: "short", day: "numeric" });
+
+    const head = el("div", "p-head"), hn = el("div");
+    const h = el("h2", "p-name", you ? "You" : P.realName); h.id = "pName";
+    const meta = [P.rated + (P.rated === 1 ? " lunch rated" : " lunches rated")];
+    if (P.streak >= 2) meta.push("🔥 " + P.streak + " in a row");
+    hn.append(h, el("div", "p-meta", meta.join(" · ")));
+    head.append(avatar(P.realName, P.ids[0]), hn); body.appendChild(head);
+
+    if (!P.rated) { body.appendChild(el("p", "empty-note", (you ? "You haven't" : P.realName + " hasn't") + " rated any lunches you can see yet.")); return; }
+    if (P.style) { const st = el("div", "p-style"); st.append(el("span", "p-style-title", P.style.title), el("span", "p-style-why", P.style.why)); body.appendChild(st); }
+    else body.appendChild(el("p", "empty-note", "A rating style shows up after 3 rated lunches."));
+
+    const tile = (label, value, note) => { const d = el("div", "tile"); d.append(el("span", "tile-label", label), el("span", "tile-value", value)); if (note) d.appendChild(el("span", "tile-note", note)); return d; };
+    const diff = Math.round((Number(P.avg.toFixed(1)) - Number(P.office.toFixed(1))) * 10) / 10;
+    const tiles = el("div", "tiles");
+    tiles.append(tile("Average", P.avg.toFixed(1), diff === 0 ? "Same as the office" : Math.abs(diff).toFixed(1) + (diff > 0 ? " above" : " below") + " the office"));
+    if (P.match) tiles.appendChild(tile("Alike with you", P.match.pct + "%", P.match.shared + (P.match.shared === 1 ? " lunch" : " lunches") + " in common"));
+    else tiles.appendChild(tile("Out of office", String(P.out), P.out === 1 ? "lunch missed" : "lunches missed"));
+    if (state.extras) tiles.appendChild(tile("Agreed with", (P.agreed > 0 ? "+" : "") + P.agreed, "net up votes on " + their + " reviews"));
+    tiles.appendChild(tile("Off from the office", "±" + P.offBy.toFixed(1), "biscuits on a typical lunch"));
+    body.appendChild(tiles);
+
+    const ds = sec("How " + they + " rate"), ul = el("ul", "p-dist"), top = Math.max(...P.dist, 1);
+    for (let k = 5; k >= 1; k--) {
+      const li = el("li"), bar = el("span", "bar"), fill = el("i"); fill.style.width = (P.dist[k - 1] / top * 100) + "%"; bar.appendChild(fill);
+      li.append(el("span", "k", String(k)), bar, el("span", "c", String(P.dist[k - 1])));
+      li.setAttribute("aria-label", P.dist[k - 1] + " lunches rated " + k); ul.appendChild(li);
+    }
+    ds.appendChild(ul);
+
+    const lunchList = (title, rows) => {
+      if (!rows.length) return;
+      const s = sec(title), l = el("ul", "p-list");
+      rows.forEach((r) => { const li = el("li"); li.append(el("span", "ln", r.name), mini(r.stars), el("span", "sub", dayShort(r.day) + " · office average " + r.dayAvg.toFixed(1))); l.appendChild(li); });
+      s.appendChild(l);
+    };
+    lunchList("Favorites", P.favorites);
+    lunchList("Least favorite", P.least);
+
+    if (P.hotTakes.length) {
+      const s = sec("Hot takes");
+      P.hotTakes.forEach((r) => {
+        const p = el("p", "p-take");
+        p.append((you ? "You gave " : "Gave "), el("b", null, r.name), " " + r.stars + (r.stars === 1 ? " biscuit" : " biscuits") + " when the office averaged " + r.dayAvg.toFixed(1) +
+          (r.gap > 0 ? ". Loved it more than most." : ". Not a fan."));
+        s.appendChild(p);
+      });
+    }
+
+    if (P.twins.length) {
+      const s = sec(you ? "Your taste twin" : "Their taste twin"), p = el("p", "p-take");
+      P.twins.slice(0, 3).forEach((t, i) => { if (i) p.append(i === Math.min(P.twins.length, 3) - 1 ? " & " : ", "); p.appendChild(personButton(t.name, t.key)); });
+      p.append(" · " + P.twins[0].pct + "% alike" + (P.twins.length > 1 ? " each" : " over " + P.twins[0].shared + " lunches"));
+      s.appendChild(p);
+    }
+
+    if (P.reviews.length) {
+      const s = sec("Recent reviews");
+      P.reviews.forEach((r) => { const b = el("blockquote", "p-quote"); b.append(el("q", null, r.comment), el("span", null, r.name + " · " + dayShort(r.day) + " · " + r.stars + "/5")); s.appendChild(b); });
     }
   }
 
@@ -1265,7 +1371,7 @@
     }
     sorted.forEach((a) => {
       const li = el("li"); const mid = el("div");
-      const who = el("div", "who", isMe(a.voter_id) ? "You" : (a.voter_name || "A coworker"));
+      const who = el("div", "who"); who.appendChild(nameEl(isMe(a.voter_id) ? "You" : (a.voter_name || "A coworker"), a.voter_id, a.voter_name));
       if (newIds.has(a.day + "|" + a.voter_id)) { li.classList.add("is-new"); who.appendChild(el("span", "new-tag", "New")); }
       mid.append(who, el("div", "ans", a.answer));
       if (repliesOn) {
@@ -1275,7 +1381,7 @@
           const ul = el("ul", "replies");
           reps.forEach((r) => {
             const rl = el("li"); if (newIds.has("r" + r.id)) rl.classList.add("is-new");
-            const rw = el("span", "reply-who", isMe(r.voter_id) ? "You" : (r.voter_name || "A coworker"));
+            const rw = el("span", "reply-who"); rw.appendChild(nameEl(isMe(r.voter_id) ? "You" : (r.voter_name || "A coworker"), r.voter_id, r.voter_name));
             if (newIds.has("r" + r.id)) rw.appendChild(el("span", "new-tag", "New"));
             rl.append(rw, el("span", "reply-text", r.reply)); ul.appendChild(rl);
           });
@@ -1421,7 +1527,11 @@
   $("qChip").addEventListener("click", () => openDrawer(true));
   $("qClose").addEventListener("click", () => openDrawer(false));
   $("qBackdrop").addEventListener("click", () => openDrawer(false));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("qDrawer").hidden && !e.target.closest(".reply-form")) openDrawer(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.target.closest(".reply-form")) return;
+    if (!$("pDrawer").hidden) closeProfile();
+    else if (!$("qDrawer").hidden) openDrawer(false);
+  });
   $("qotdInput").addEventListener("input", () => { $("qotdInput").dataset.dirty = "1"; });
   $("qotdForm").addEventListener("submit", async (e) => {
     e.preventDefault();
