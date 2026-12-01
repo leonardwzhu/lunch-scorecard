@@ -194,7 +194,7 @@
       const seen = votes.filter((v) => !isHidden(v.day));
       const office = seen.length ? seen.reduce((t, v) => t + v.stars, 0) / seen.length : 3;
       const rows = [...p.ratings.values()].filter((v) => !isHidden(v.day) && dayStats[v.day]).map((v) => ({
-        day: v.day, name: lunchName(v.day), stars: v.stars, comment: (v.comment || "").trim(),
+        day: v.day, name: lunchName(v.day), stars: v.stars, comment: (v.comment || "").trim(), at: v.updated_at, id: v.voter_id,
         dayAvg: dayStats[v.day].avg, dayN: dayStats[v.day].n, gap: v.stars - dayStats[v.day].avg }));
       const n = rows.length;
       const avg = n ? rows.reduce((t, r) => t + r.stars, 0) / n : 0;
@@ -228,9 +228,58 @@
         else if (offBy <= 0.5) style = { title: "Voice of the office", why: "Usually within half a biscuit of everyone else" };
         else style = { title: "Middle of the road", why: "Rates about the same as the office overall" };
       }
-      return { key, name: display(p), realName: p.name || "Someone", isMe: p === me, ids: [...p.ids], streak: streaks.get(key) || 0,
+      // ---------- fun facts ----------
+      // Go-to rating: the score they give most (the higher one wins a tie).
+      const most = Math.max(...dist);
+      const goTo = n ? { stars: [5, 4, 3, 2, 1].find((k) => dist[k - 1] === most), pct: Math.round(most / n * 100) } : null;
+      // Happiest and grumpiest weekday (needs ratings on at least two different weekdays that differ).
+      const WD = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+      const byWd = {};
+      rows.forEach((r) => { const [y, m, d] = r.day.split("-").map(Number); const w = new Date(y, m - 1, d).getDay(); (byWd[w] = byWd[w] || []).push(r.stars); });
+      const wds = Object.entries(byWd).map(([w, xs]) => ({ day: WD[w], avg: xs.reduce((a, b) => a + b, 0) / xs.length, n: xs.length }));
+      wds.sort((a, b) => b.avg - a.avg);
+      const moods = wds.length >= 2 && wds[0].avg - wds[wds.length - 1].avg >= 0.5 ? { happy: wds[0], grumpy: wds[wds.length - 1] } : null;
+      // When they usually rate (median time of day, local).
+      const mins = rows.map((r) => { const t = new Date(r.at); return isNaN(t) ? null : t.getHours() * 60 + t.getMinutes(); }).filter((x) => x != null).sort((a, b) => a - b);
+      const usualTime = mins.length >= 2 ? mins[Math.floor(mins.length / 2)] : null;
+      // Called it: within a quarter biscuit of where the office landed (on lunches with 3+ ratings).
+      const calledIt = rows.filter((r) => r.dayN >= 3 && Math.abs(r.gap) <= 0.25).length;
+      // First to rate: their rating came in before anyone else's that day.
+      const firsts = rows.filter((r) => { const first = votes.filter((v) => v.day === r.day).sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)))[0]; return first && ids.has(first.voter_id); }).length;
+      // Review length in words.
+      const wordsList = rows.filter((r) => r.comment).map((r) => r.comment.split(/\s+/).filter(Boolean).length);
+      const words = wordsList.length ? Math.round(wordsList.reduce((a, b) => a + b, 0) / wordsList.length) : 0;
+      // More generous than X% of people with 3+ visible ratings.
+      const avgs = [];
+      people.forEach((q) => { if (q === p) return; const xs = [...q.ratings.values()].filter((v) => !isHidden(v.day)); if (xs.length >= 3) avgs.push(xs.reduce((t, v) => t + v.stars, 0) / xs.length); });
+      const generous = n >= 3 && avgs.length >= 2 ? Math.round(avgs.filter((a) => a < avg).length / avgs.length * 100) : null;
+      // Most agreed-with review (net up votes), if any got a vote.
+      const netOf = (r) => reactions.filter((x) => x.day === r.day && ids.has(x.rated_voter_id)).reduce((t, x) => t + x.value, 0);
+      const bestReview = rows.filter((r) => r.comment).map((r) => Object.assign({}, r, { net: netOf(r) })).filter((r) => r.net > 0).sort((a, b) => b.net - a.net || newest(a, b))[0] || null;
+      // Least alike (only when it's actually further than the twin).
+      let opposite = null;
+      people.forEach((q) => {
+        if (q === p) return;
+        const c = compare(p, q);
+        if (c && c.shared >= MIN_SHARED && (!opposite || c.gap > opposite.gap)) opposite = { name: display(q), key: q.key, pct: similarity(c.gap), gap: c.gap, shared: c.shared };
+      });
+      if (opposite && twins.length && opposite.pct >= twins[0].pct) opposite = null;
+      const ghosts = absences.filter((a) => ids.has(a.voter_id) && a.ghost && !isHidden(a.day)).length;
+
+      // Badges, earned from the numbers above.
+      const streak = streaks.get(key) || 0, badges = [];
+      if (streak >= 5) badges.push({ icon: "🔥", title: "On fire", why: streak + " lunches in a row" });
+      if (firsts >= 2) badges.push({ icon: "⏱️", title: "Early bird", why: "First to rate " + firsts + " lunches" });
+      if (calledIt >= 2) badges.push({ icon: "🎯", title: "Called it", why: "Landed on the office average " + calledIt + " times" });
+      if (dist[4] >= 3) badges.push({ icon: "⭐", title: "Generous soul", why: "Handed out " + dist[4] + " perfect 5s" });
+      if (n >= 5 && !dist[4]) badges.push({ icon: "🧐", title: "Hard to impress", why: "Never given a 5" });
+      if (words >= 12) badges.push({ icon: "✍️", title: "Wordsmith", why: "Reviews average " + words + " words" });
+      if (bestReview && bestReview.net >= 3) badges.push({ icon: "📣", title: "Crowd pleaser", why: "A review with +" + bestReview.net + " up votes" });
+      if (ghosts >= 2) badges.push({ icon: "👻", title: "Ghost voter", why: ghosts + " ghost votes from out of office" });
+
+      return { key, name: display(p), realName: p.name || "Someone", isMe: p === me, ids: [...p.ids], streak,
         rated: n, out: [...p.out].filter((d) => !isHidden(d)).length, avg, office, diff, offBy, dist, favorites, least, hotTakes, reviews,
-        match, twins, agreed, style };
+        match, twins, opposite, agreed, style, goTo, moods, usualTime, calledIt, firsts, words, generous, bestReview, ghosts, badges };
     }
     // Everyone with something to show, most active first (for the "everyone" row).
     const everyone = () => [...people.values()].map((p) => ({ key: p.key, name: display(p), realName: p.name, id: [...p.ids][0], isMe: p === me,
@@ -238,7 +287,7 @@
       .filter((x) => x.n > 0).sort((a, b) => b.isMe - a.isMe || b.n - a.n || a.name.localeCompare(b.name));
     const keyOf = (id, name) => { const k = personKey(id, name); return people.has(k) ? k : null; };
 
-    return { streakFor, myStreak: me ? streaks.get(me.key) || 0 : 0, taste, recap, profile, everyone, keyOf };
+    return { streakFor, myStreak: me ? streaks.get(me.key) || 0 : 0, taste, recap, profile, everyone, keyOf, personKey };
   }
 
   window.LunchInsights = { build, weighted, PRIOR };

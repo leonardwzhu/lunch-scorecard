@@ -1103,72 +1103,137 @@
     if (!profileKey || $("pDrawer").hidden || !state.ins || !state.ins.profile) return;
     const P = state.ins.profile(profileKey, lunchNameOf), body = $("pBody");
     if (!P) { closeProfile(); return; }
-    const you = P.isMe, they = you ? "you" : "they", their = you ? "your" : "their";
+    const you = P.isMe, they = you ? "you" : "they", their = you ? "your" : "their", They = you ? "You" : P.realName;
     $("pEyebrow").textContent = you ? "Your taste profile" : "Taste profile";
     body.replaceChildren();
-    const sec = (title) => { const d = el("section", "p-sec"); d.appendChild(el("h3", null, title)); body.appendChild(d); return d; };
-    const mini = (n) => { const s = el("span", "ghost-mini"); s.setAttribute("role", "img"); s.setAttribute("aria-label", n + " out of 5 biscuits"); for (let k = 1; k <= 5; k++) s.appendChild(cookieEl(k <= n, { dots: false })); return s; };
+    const sec = (title, cls) => { const d = el("section", "p-sec" + (cls ? " " + cls : "")); if (title) d.appendChild(el("h3", null, title)); body.appendChild(d); return d; };
+    const mini = (n) => { const x = el("span", "ghost-mini"); x.setAttribute("role", "img"); x.setAttribute("aria-label", n + " out of 5 biscuits"); for (let k = 1; k <= 5; k++) x.appendChild(cookieEl(k <= n, { dots: false })); return x; };
     const dayShort = (d) => pretty(d, { month: "short", day: "numeric" });
+    const rich = (parts) => { const f = document.createDocumentFragment(); parts.forEach((x, i) => f.append(i % 2 ? el("b", null, x) : x)); return f; }; // "a", "bold", "c", ...
 
-    const head = el("div", "p-head"), hn = el("div");
+    // Hero: name, numbers at a glance, and a biscuit wearing their average face.
+    const hero = el("div", "p-hero"), top = el("div", "p-hero-top"), hn = el("div", "p-hero-name");
+    const av = avatar(P.realName, P.ids[0]); av.classList.add("p-av");
     const h = el("h2", "p-name", you ? "You" : P.realName); h.id = "pName";
     const meta = [P.rated + (P.rated === 1 ? " lunch rated" : " lunches rated")];
     if (P.streak >= 2) meta.push("🔥 " + P.streak + " in a row");
     hn.append(h, el("div", "p-meta", meta.join(" · ")));
-    head.append(avatar(P.realName, P.ids[0]), hn); body.appendChild(head);
+    top.append(av, hn);
+    if (P.rated) { const m = cookieEl(true, { face: Math.min(5, Math.max(1, Math.round(P.avg))) }); m.classList.add("p-mascot"); top.appendChild(m); }
+    hero.appendChild(top);
+    if (P.style) { const st = el("div", "p-style"); st.append(el("span", "p-style-title", P.style.title), el("span", "p-style-why", P.style.why)); hero.appendChild(st); }
+    else if (P.rated) hero.appendChild(el("div", "p-style-why", "A rating style shows up after 3 rated lunches."));
+    body.appendChild(hero);
 
-    if (!P.rated) { body.appendChild(el("p", "empty-note", (you ? "You haven't" : P.realName + " hasn't") + " rated any lunches you can see yet.")); return; }
-    if (P.style) { const st = el("div", "p-style"); st.append(el("span", "p-style-title", P.style.title), el("span", "p-style-why", P.style.why)); body.appendChild(st); }
-    else body.appendChild(el("p", "empty-note", "A rating style shows up after 3 rated lunches."));
+    const qa = profileAnswers(P);
+    if (!P.rated && !qa.length) { body.appendChild(el("p", "empty-note", (you ? "You haven't" : P.realName + " hasn't") + " rated any lunches you can see yet.")); return; }
 
-    const tile = (label, value, note) => { const d = el("div", "tile"); d.append(el("span", "tile-label", label), el("span", "tile-value", value)); if (note) d.appendChild(el("span", "tile-note", note)); return d; };
-    const diff = Math.round((Number(P.avg.toFixed(1)) - Number(P.office.toFixed(1))) * 10) / 10;
-    const tiles = el("div", "tiles");
-    tiles.append(tile("Average", P.avg.toFixed(1), diff === 0 ? "Same as the office" : Math.abs(diff).toFixed(1) + (diff > 0 ? " above" : " below") + " the office"));
-    if (P.match) tiles.appendChild(tile("Alike with you", P.match.pct + "%", P.match.shared + (P.match.shared === 1 ? " lunch" : " lunches") + " in common"));
-    else tiles.appendChild(tile("Out of office", String(P.out), P.out === 1 ? "lunch missed" : "lunches missed"));
-    if (state.extras) tiles.appendChild(tile("Agreed with", (P.agreed > 0 ? "+" : "") + P.agreed, "net up votes on " + their + " reviews"));
-    tiles.appendChild(tile("Off from the office", "±" + P.offBy.toFixed(1), "biscuits on a typical lunch"));
-    body.appendChild(tiles);
+    if (P.badges.length) {
+      const s1 = sec("Badges"), g = el("div", "p-badges");
+      P.badges.forEach((x) => { const d = el("div", "p-badge"); d.append(el("span", "p-badge-icon", x.icon), el("span", "p-badge-title", x.title), el("span", "p-badge-why", x.why)); g.appendChild(d); });
+      s1.appendChild(g);
+    }
 
-    const ds = sec("How " + they + " rate"), ul = el("ul", "p-dist"), top = Math.max(...P.dist, 1);
+    if (P.rated) {
+      const tile = (label, value, note) => { const d = el("div", "tile"); d.append(el("span", "tile-label", label), el("span", "tile-value", value)); if (note) d.appendChild(el("span", "tile-note", note)); return d; };
+      const diff = Math.round((Number(P.avg.toFixed(1)) - Number(P.office.toFixed(1))) * 10) / 10;
+      const tiles = el("div", "tiles");
+      tiles.append(tile("Average", P.avg.toFixed(1), diff === 0 ? "Same as the office" : Math.abs(diff).toFixed(1) + (diff > 0 ? " above" : " below") + " the office"));
+      if (P.match) tiles.appendChild(tile("Alike with you", P.match.pct + "%", P.match.shared + (P.match.shared === 1 ? " lunch" : " lunches") + " in common"));
+      else tiles.appendChild(tile("Out of office", String(P.out), P.out === 1 ? "lunch missed" : "lunches missed"));
+      if (state.extras) tiles.appendChild(tile("Agreed with", (P.agreed > 0 ? "+" : "") + P.agreed, "net up votes on " + their + " reviews"));
+      tiles.appendChild(tile("Off from the office", "±" + P.offBy.toFixed(1), "biscuits on a typical lunch"));
+      sec("By the numbers").appendChild(tiles);
+
+      // Fun facts, only the ones there's enough data for.
+      const facts = [];
+      const clock = (m) => { const d = new Date(2000, 0, 1, Math.floor(m / 60), m % 60); return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
+      if (P.usualTime != null) facts.push(["⏰", [(you ? "You usually rate" : "Usually rates") + " around ", clock(P.usualTime), ""]]);
+      if (P.moods) facts.push(["📅", ["Happiest on ", P.moods.happy.day, " (" + P.moods.happy.avg.toFixed(1) + "), grumpiest on ", P.moods.grumpy.day, " (" + P.moods.grumpy.avg.toFixed(1) + ")"]]);
+      if (P.goTo && P.rated >= 3) facts.push(["🍪", ["Go-to rating: ", P.goTo.stars + (P.goTo.stars === 1 ? " biscuit" : " biscuits"), ", " + P.goTo.pct + "% of the time"]]);
+      if (P.generous != null) facts.push(["💛", ["More generous than ", P.generous + "%", " of the office"]]);
+      if (P.calledIt) facts.push(["🎯", ["Landed on the office average ", P.calledIt + (P.calledIt === 1 ? " time" : " times"), ""]]);
+      if (P.firsts) facts.push(["⏱️", ["First to rate ", P.firsts + (P.firsts === 1 ? " lunch" : " lunches"), ""]]);
+      if (P.words && !P.badges.some((x) => x.title === "Wordsmith")) facts.push(["✍️", ["Reviews average ", P.words + (P.words === 1 ? " word" : " words"), ""]]);
+      const fives = P.dist[4] ? P.dist[4] + (P.dist[4] === 1 ? " perfect 5" : " perfect 5s") : "", ones = P.dist[0] ? P.dist[0] + (P.dist[0] === 1 ? " lonely 1" : " 1s") : "";
+      if (fives || ones) facts.push(["🏅", fives && ones ? ["", fives, " and ", ones, " handed out"] : ["", fives || ones, " handed out"]]);
+      if (P.ghosts) facts.push(["👻", ["", P.ghosts + (P.ghosts === 1 ? " ghost vote" : " ghost votes"), " cast from out of office"]]);
+      if (facts.length) {
+        const ul = el("ul", "p-facts");
+        facts.forEach(([icon, parts]) => { const li = el("li"); li.append(el("span", "p-fact-icon", icon), el("span", "p-fact-text")); li.lastChild.appendChild(rich(parts)); ul.appendChild(li); });
+        sec("Fun facts").appendChild(ul);
+      }
+    }
+
+    if (qa.length) {
+      const s2 = sec("Question of the week"), l = el("ul", "p-qa");
+      qa.forEach((a) => {
+        const li = el("li"); li.append(el("span", "p-qa-q", questionFor(a.day)), el("span", "p-qa-a", a.answer));
+        const reps = qReplies.filter((r) => r.day === a.day && r.answer_voter_id === a.voter_id).length;
+        li.appendChild(el("span", "p-qa-meta", weekLabel(a.day) + (reps ? " · " + reps + (reps === 1 ? " reply" : " replies") : "")));
+        l.appendChild(li);
+      });
+      s2.appendChild(l);
+    }
+    if (!P.rated) return;
+
+    const ds = sec("How " + they + " rate"), ul = el("ul", "p-dist"), most = Math.max(...P.dist, 1);
     for (let k = 5; k >= 1; k--) {
-      const li = el("li"), bar = el("span", "bar"), fill = el("i"); fill.style.width = (P.dist[k - 1] / top * 100) + "%"; bar.appendChild(fill);
-      li.append(el("span", "k", String(k)), bar, el("span", "c", String(P.dist[k - 1])));
+      const li = el("li"), bar = el("span", "bar"), fill = el("i"); fill.style.width = (P.dist[k - 1] / most * 100) + "%"; bar.appendChild(fill);
+      const face = cookieEl(P.dist[k - 1] > 0, { face: k }); face.classList.add("k");
+      li.append(face, bar, el("span", "c", String(P.dist[k - 1])));
       li.setAttribute("aria-label", P.dist[k - 1] + " lunches rated " + k); ul.appendChild(li);
     }
     ds.appendChild(ul);
 
-    const lunchList = (title, rows) => {
+    const lunchList = (title, rows, cls) => {
       if (!rows.length) return;
-      const s = sec(title), l = el("ul", "p-list");
+      const s3 = sec(title), l = el("ul", "p-list " + cls);
       rows.forEach((r) => { const li = el("li"); li.append(el("span", "ln", r.name), mini(r.stars), el("span", "sub", dayShort(r.day) + " · office average " + r.dayAvg.toFixed(1))); l.appendChild(li); });
-      s.appendChild(l);
+      s3.appendChild(l);
     };
-    lunchList("Favorites", P.favorites);
-    lunchList("Least favorite", P.least);
+    lunchList("Favorites", P.favorites, "fav");
+    lunchList("Least favorite", P.least, "least");
 
     if (P.hotTakes.length) {
-      const s = sec("Hot takes");
+      const s4 = sec("Hot takes"), l = el("ul", "p-takes");
       P.hotTakes.forEach((r) => {
-        const p = el("p", "p-take");
-        p.append((you ? "You gave " : "Gave "), el("b", null, r.name), " " + r.stars + (r.stars === 1 ? " biscuit" : " biscuits") + " when the office averaged " + r.dayAvg.toFixed(1) +
-          (r.gap > 0 ? ". Loved it more than most." : ". Not a fan."));
-        s.appendChild(p);
+        const li = el("li"), chip = el("span", "p-take-chip " + (r.gap > 0 ? "up" : "down"), (r.gap > 0 ? "+" : "−") + Math.abs(r.gap).toFixed(1));
+        chip.title = (r.gap > 0 ? "Above" : "Below") + " the office average";
+        const t = el("span", "p-take");
+        t.append(rich([(you ? "You gave " : "Gave "), r.name, " " + r.stars + (r.stars === 1 ? " biscuit" : " biscuits") + " when the office averaged " + r.dayAvg.toFixed(1) + (r.gap > 0 ? ". Loved it more than most." : ". Not a fan.")]));
+        li.append(chip, t); l.appendChild(li);
       });
+      s4.appendChild(l);
     }
 
-    if (P.twins.length) {
-      const s = sec(you ? "Your taste twin" : "Their taste twin"), p = el("p", "p-take");
-      P.twins.slice(0, 3).forEach((t, i) => { if (i) p.append(i === Math.min(P.twins.length, 3) - 1 ? " & " : ", "); p.appendChild(personButton(t.name, t.key)); });
-      p.append(" · " + P.twins[0].pct + "% alike" + (P.twins.length > 1 ? " each" : " over " + P.twins[0].shared + " lunches"));
-      s.appendChild(p);
+    if (P.twins.length || P.opposite) {
+      const s5 = sec("Taste neighbors"), g = el("div", "p-people-cards");
+      const card = (label, x, extra) => {
+        const b = el("button", "p-person"); b.type = "button";
+        const txt = el("span", "p-person-txt"); txt.append(el("span", "p-person-label", label), el("span", "p-person-name", x.name), el("span", "p-person-pct", x.pct + "% alike" + extra));
+        const pp = state.ins.everyone().find((e) => e.key === x.key);
+        b.append(avatar(pp ? pp.realName : x.name, pp ? pp.id : x.key), txt);
+        b.addEventListener("click", () => openProfile(x.key, b)); return b;
+      };
+      if (P.twins.length) g.appendChild(card(P.twins.length > 1 ? "Taste twin (tied)" : "Taste twin", P.twins[0], P.twins.length > 1 ? " · +" + (P.twins.length - 1) + " more" : ""));
+      if (P.opposite) g.appendChild(card("Least alike", P.opposite, ""));
+      s5.appendChild(g);
     }
 
-    if (P.reviews.length) {
-      const s = sec("Recent reviews");
-      P.reviews.forEach((r) => { const b = el("blockquote", "p-quote"); b.append(el("q", null, r.comment), el("span", null, r.name + " · " + dayShort(r.day) + " · " + r.stars + "/5")); s.appendChild(b); });
+    if (P.bestReview || P.reviews.length) {
+      const s6 = sec("Reviews");
+      const quote = (r, star) => { const q = el("blockquote", "p-quote" + (star ? " best" : "")); if (star) q.appendChild(el("span", "p-quote-tag", "Most agreed-with · +" + r.net)); q.append(el("q", null, r.comment), el("span", "p-quote-meta", r.name + " · " + dayShort(r.day) + " · " + r.stars + "/5")); return q; };
+      if (P.bestReview) s6.appendChild(quote(P.bestReview, true));
+      P.reviews.filter((r) => !P.bestReview || r.day !== P.bestReview.day).forEach((r) => s6.appendChild(quote(r, false)));
     }
+  }
+  // Their question-of-the-week answers you're allowed to see (this week's only once you've answered it yourself).
+  function profileAnswers(P) {
+    if (!qotdOn || !state.ins.personKey) return [];
+    const KEY = weekKey(today), answeredThisWeek = qotdAnswers.some((a) => a.day === KEY && isMe(a.voter_id));
+    return qotdAnswers.filter((a) => state.ins.personKey(a.voter_id, a.voter_name) === P.key && questionFor(a.day) && (a.day !== KEY || answeredThisWeek || P.isMe))
+      .sort((x, y) => y.day.localeCompare(x.day)).slice(0, 6);
   }
 
   function renderShare() {
