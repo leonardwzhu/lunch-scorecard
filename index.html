@@ -445,6 +445,37 @@ textarea { resize: vertical; min-height: 48px; }
 .p-chip:hover, .p-chip:focus-visible { border-color: var(--caramel); background: var(--caramel-soft); outline: none; }
 .p-chip .avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 0.6rem var(--body); color: #fff; }
 .everyone { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+/* ---------- what's new ---------- */
+.whatsnew { width: min(480px, calc(100vw - 32px)); max-height: min(88vh, 760px); padding: 0; border: none; border-radius: 24px; background: var(--card); color: var(--ink);
+  box-shadow: 0 30px 70px -20px rgba(40, 15, 0, .6); overflow: hidden; flex-direction: column; }
+.whatsnew[open] { display: flex; animation: wn-pop .4s cubic-bezier(.2, .9, .3, 1.15) both; }
+.whatsnew::backdrop { background: rgba(30, 15, 5, .45); animation: fade .25s ease; }
+@keyframes wn-pop { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+.wn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 24px 18px; color: #fff8ef;
+  background: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .14) 1.2px, transparent 1.6px) 0 0 / 14px 14px, linear-gradient(140deg, var(--caramel) 0%, var(--caramel-deep) 85%); }
+.wn-ver { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 700 0.7rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.wn-head h2 { margin: 8px 0 2px; font: 900 2rem/1.05 var(--display); font-variation-settings: "SOFT" 100; color: #fff; }
+.wn-date { margin: 0; font-size: 0.85rem; color: rgba(255, 248, 239, .85); }
+.wn-cookie svg { width: 92px; height: 66px; transform: rotate(10deg); filter: drop-shadow(0 6px 8px rgba(40, 15, 0, .35)); }
+.wn-list { list-style: none; margin: 0; padding: 8px 24px; overflow-y: auto; }
+.wn-list li { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 14px 0; animation: rise .45s var(--ease-out) both; }
+.wn-list li:nth-child(2) { animation-delay: .05s; } .wn-list li:nth-child(3) { animation-delay: .1s; } .wn-list li:nth-child(4) { animation-delay: .15s; } .wn-list li:nth-child(5) { animation-delay: .2s; }
+.wn-list li + li { border-top: 1px solid var(--line); }
+.wn-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--caramel-soft); font-size: 1.2rem; }
+.wn-list h3 { margin: 0 0 2px; font: 800 1.05rem var(--display); color: var(--ink); }
+.wn-list p { margin: 0; font-size: 0.9rem; line-height: 1.45; color: var(--muted); }
+.wn-go { margin-top: 6px; padding: 0; border: none; background: none; font: 700 0.88rem var(--body); color: var(--caramel-deep); cursor: pointer; }
+.wn-go:hover, .wn-go:focus-visible { text-decoration: underline; text-underline-offset: 3px; outline: none; }
+.wn-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px 20px; border-top: 1px solid var(--line); }
+.wn-known { font-size: 0.78rem; color: var(--muted); }
+.wn-foot .btn { flex: none; white-space: nowrap; }
+@media (max-width: 600px) {
+  .wn-head { padding: 18px 20px 14px; } .wn-head h2 { font-size: 1.6rem; } .wn-cookie svg { width: 70px; height: 50px; }
+  .wn-list { padding: 4px 20px; } .wn-list li { grid-template-columns: 34px 1fr; gap: 12px; padding: 12px 0; }
+  .wn-icon { width: 34px; height: 34px; font-size: 1.05rem; } .wn-foot { padding: 12px 20px 16px; }
+}
+footer .linkbtn { font-size: inherit; }
+@media (prefers-reduced-motion: reduce) { .whatsnew[open], .wn-list li { animation: none; } }
 /* answers stay hidden until you answer */
 .qotd-list li.qlocked { display: block; position: relative; padding: 14px; background: var(--bg); }
 .qlocked-rows { display: flex; flex-direction: column; gap: 12px; filter: blur(3px); opacity: .7; }
@@ -1063,7 +1094,38 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
 
   <button class="results-pill" id="resultsPill" type="button" hidden>See what everyone thought ↓</button>
 
-  <footer>Ratings refresh live while this page is open.</footer>
+  <footer>Ratings refresh live while this page is open. · <button class="linkbtn subtle" id="wnOpen" type="button">What's new in v1.1</button></footer>
+
+  <!-- What's new: pops up once per version for people who've used the app before -->
+  <dialog class="whatsnew" id="whatsNew" aria-labelledby="wnTitle">
+    <div class="wn-head">
+      <div>
+        <span class="wn-ver">Version 1.1</span>
+        <h2 id="wnTitle">What's new</h2>
+        <p class="wn-date">December 1, 2026</p>
+      </div>
+      <span class="wn-cookie" id="wnCookie" aria-hidden="true"></span>
+    </div>
+    <ul class="wn-list">
+      <li><span class="wn-icon" aria-hidden="true">❓</span><div><h3>Question of the Week</h3>
+        <p>A new question every Monday. Coworkers' answers stay hidden until you share yours.</p>
+        <button class="wn-go" id="wnQ" type="button">Answer this week's question →</button></div></li>
+      <li><span class="wn-icon" aria-hidden="true">💬</span><div><h3>Replies</h3>
+        <p>Reply to anyone's answer. Replies show up for everyone right away.</p></div></li>
+      <li><span class="wn-icon" aria-hidden="true">🕵️</span><div><h3>Taste profiles</h3>
+        <p>Tap any name or picture to see how they rate: favorites, hot takes, taste twin, badges and fun facts.</p>
+        <button class="wn-go" id="wnMe" type="button">See your taste profile →</button></div></li>
+      <li><span class="wn-icon" aria-hidden="true">🎨</span><div><h3>Profile pictures</h3>
+        <p>Pick a color and any emoji. Your color also themes your taste profile.</p>
+        <button class="wn-go" id="wnPic" type="button">Pick your picture →</button></div></li>
+      <li><span class="wn-icon" aria-hidden="true">📊</span><div><h3>Fairer leaderboard</h3>
+        <p>Rankings now count how many people rated a lunch, so one 5 can't outrank eight 4s.</p></div></li>
+    </ul>
+    <div class="wn-foot">
+      <span class="wn-known">Known issue: the rent button still does nothing.</span>
+      <button class="btn primary" id="wnOk" type="button">Got it</button>
+    </div>
+  </dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>

@@ -1340,6 +1340,37 @@
     for (let i = parts.length - 1; i >= 0; i--) if (isEmoji(parts[i])) return parts[i];
     return "";
   }
+  // ---------- what's new: pops up once per version ----------
+  const APP_VERSION = "1.1";
+  const wn = $("whatsNew");
+  $("wnCookie").appendChild(cookieEl(true, { face: 5 }));
+  const myProfileKey = () => (state.ins && state.ins.keyOf ? state.ins.keyOf(voterId, knownName()) : null);
+  function openWhatsNew() {
+    $("wnQ").hidden = !(qotdOn && weekKey(today) && !qotdAnswers.some((a) => a.day === weekKey(today) && isMe(a.voter_id)));
+    $("wnMe").hidden = !myProfileKey();
+    $("wnPic").hidden = !(picsOn && myProfileKey());
+    if (wn.showModal) { if (!wn.open) wn.showModal(); } else wn.setAttribute("open", "");
+    $("wnOk").focus();
+  }
+  function closeWhatsNew(then) {
+    store("lunch.seenVersion", APP_VERSION);
+    if (wn.close) wn.close(); else wn.removeAttribute("open");
+    if (then) setTimeout(then, 60);
+  }
+  wn.addEventListener("close", () => store("lunch.seenVersion", APP_VERSION)); // Esc counts as seen too
+  wn.addEventListener("click", (e) => { if (e.target === wn) closeWhatsNew(); }); // tap outside the card
+  $("wnOk").addEventListener("click", () => closeWhatsNew());
+  $("wnOpen").addEventListener("click", openWhatsNew);
+  $("wnQ").addEventListener("click", () => closeWhatsNew(() => openDrawer(true)));
+  $("wnMe").addEventListener("click", () => closeWhatsNew(() => { const k = myProfileKey(); if (k) openProfile(k, $("wnOpen")); }));
+  $("wnPic").addEventListener("click", () => closeWhatsNew(() => $("picLink").querySelector("button").click()));
+  function maybeWhatsNew() {
+    if (store("lunch.seenVersion") === APP_VERSION) return;
+    // Brand-new people get the welcome card instead; they'll never need "what changed".
+    if (!knownName() || !$("welcomeBox").hidden || !$("whoBox").hidden) { store("lunch.seenVersion", APP_VERSION); return; }
+    setTimeout(() => { if ($("pDrawer").hidden && $("qDrawer").hidden) openWhatsNew(); }, 700);
+  }
+
   // Their question-of-the-week answers you're allowed to see (this week's only once you've answered it yourself).
   function profileAnswers(P) {
     if (!qotdOn || !state.ins.personKey) return [];
@@ -1852,7 +1883,7 @@
 
   const timer = setTimeout(() => { if (!state.loaded) banner("Results are taking a while to load. They'll appear as soon as they arrive."); }, 10000);
   loadAll().finally(() => clearTimeout(timer));
-  loadQotd().then(checkAdmin).then(loadPics);
+  loadQotd().then(checkAdmin).then(loadPics).then(maybeWhatsNew);
 
   // Live updates while the page is open.
   state.sb.channel("lunch")
