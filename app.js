@@ -1341,14 +1341,53 @@
     return "";
   }
   // ---------- what's new: pops up once per version ----------
-  const APP_VERSION = "1.1";
+  // Built from changelog.js: the newest release in full (with shortcuts), then every earlier one.
+  const CHANGELOG = window.LUNCH_CHANGELOG || [];
+  const APP_VERSION = CHANGELOG.length ? CHANGELOG[0].version : "";
   const wn = $("whatsNew");
   $("wnCookie").appendChild(cookieEl(true, { face: 5 }));
+  $("appVersion").textContent = APP_VERSION ? "v" + APP_VERSION : "";
   const myProfileKey = () => (state.ins && state.ins.keyOf ? state.ins.keyOf(voterId, knownName()) : null);
-  function openWhatsNew() {
-    $("wnQ").hidden = !(qotdOn && weekKey(today) && !qotdAnswers.some((a) => a.day === weekKey(today) && isMe(a.voter_id)));
-    $("wnMe").hidden = !myProfileKey();
-    $("wnPic").hidden = !(picsOn && myProfileKey());
+  const ACTIONS = {
+    question: { label: "Answer this week's question →", show: () => qotdOn && weekKey(today) && !qotdAnswers.some((a) => a.day === weekKey(today) && isMe(a.voter_id)), go: () => openDrawer(true) },
+    profile: { label: "See your taste profile →", show: () => !!myProfileKey(), go: () => { const k = myProfileKey(); if (k) openProfile(k, $("wnOpen")); } },
+    picture: { label: "Pick your picture →", show: () => picsOn && !!myProfileKey(), go: () => $("picLink").querySelector("button").click() },
+  };
+  const longDate = (d) => pretty(d, { month: "long", day: "numeric", year: "numeric" });
+  function renderWhatsNew(historyOpen) {
+    const body = $("wnBody"); body.replaceChildren();
+    if (!CHANGELOG.length) return;
+    const [latest, ...older] = CHANGELOG;
+    $("wnVer").textContent = "Version " + latest.version;
+    $("wnDate").textContent = longDate(latest.date);
+    const ul = el("ul", "wn-list");
+    latest.items.forEach((it) => {
+      const li = el("li"), txt = el("div");
+      txt.append(el("h3", null, it.title), el("p", null, it.text));
+      const act = it.action && ACTIONS[it.action];
+      if (act && act.show()) { const b = el("button", "wn-go", act.label); b.type = "button"; b.addEventListener("click", () => closeWhatsNew(act.go)); txt.appendChild(b); }
+      const icon = el("span", "wn-icon", it.icon || "•"); icon.setAttribute("aria-hidden", "true");
+      li.append(icon, txt); ul.appendChild(li);
+    });
+    body.appendChild(ul);
+    if (older.length) {
+      const hist = el("section", "wn-history"); hist.id = "wnHistory";
+      hist.appendChild(el("h3", null, "Earlier updates"));
+      older.forEach((r) => {
+        const det = document.createElement("details"); det.className = "wn-old"; if (historyOpen && r === older[0]) det.open = true;
+        const sum = document.createElement("summary");
+        sum.append(el("span", "wn-old-ver", "v" + r.version), el("span", "wn-old-title", r.title));
+        const when = el("div", "wn-old-when", longDate(r.date));
+        const l = document.createElement("ul");
+        r.items.forEach((it) => { const li = el("li"); li.append(el("b", null, it.title + (/[.?!]$/.test(it.title) ? " " : ". ")), it.text); l.appendChild(li); });
+        det.append(sum, when, l); hist.appendChild(det);
+      });
+      body.appendChild(hist);
+    }
+  }
+  function openWhatsNew(e) {
+    renderWhatsNew(false);
+    $("wnBody").scrollTop = 0;
     if (wn.showModal) { if (!wn.open) wn.showModal(); } else wn.setAttribute("open", "");
     $("wnOk").focus();
   }
@@ -1361,11 +1400,8 @@
   wn.addEventListener("click", (e) => { if (e.target === wn) closeWhatsNew(); }); // tap outside the card
   $("wnOk").addEventListener("click", () => closeWhatsNew());
   $("wnOpen").addEventListener("click", openWhatsNew);
-  $("wnQ").addEventListener("click", () => closeWhatsNew(() => openDrawer(true)));
-  $("wnMe").addEventListener("click", () => closeWhatsNew(() => { const k = myProfileKey(); if (k) openProfile(k, $("wnOpen")); }));
-  $("wnPic").addEventListener("click", () => closeWhatsNew(() => $("picLink").querySelector("button").click()));
   function maybeWhatsNew() {
-    if (store("lunch.seenVersion") === APP_VERSION) return;
+    if (!APP_VERSION || store("lunch.seenVersion") === APP_VERSION) return;
     // Brand-new people get the welcome card instead; they'll never need "what changed".
     if (!knownName() || !$("welcomeBox").hidden || !$("whoBox").hidden) { store("lunch.seenVersion", APP_VERSION); return; }
     setTimeout(() => { if ($("pDrawer").hidden && $("qDrawer").hidden) openWhatsNew(); }, 700);

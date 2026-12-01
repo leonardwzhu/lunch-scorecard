@@ -457,7 +457,21 @@ textarea { resize: vertical; min-height: 48px; }
 .wn-head h2 { margin: 8px 0 2px; font: 900 2rem/1.05 var(--display); font-variation-settings: "SOFT" 100; color: #fff; }
 .wn-date { margin: 0; font-size: 0.85rem; color: rgba(255, 248, 239, .85); }
 .wn-cookie svg { width: 92px; height: 66px; transform: rotate(10deg); filter: drop-shadow(0 6px 8px rgba(40, 15, 0, .35)); }
-.wn-list { list-style: none; margin: 0; padding: 8px 24px; overflow-y: auto; }
+.wn-scroll { overflow-y: auto; padding: 0 24px 8px; }
+.wn-list { list-style: none; margin: 0; padding: 8px 0; }
+.wn-history { margin-top: 6px; padding: 14px 0 8px; border-top: 2px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.wn-history h3 { margin: 0 0 4px; font: 500 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.wn-old { border-radius: 14px; background: var(--bg); }
+.wn-old summary { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 10px; padding: 11px 14px; cursor: pointer; list-style: none; }
+.wn-old summary::-webkit-details-marker { display: none; }
+.wn-old summary::after { content: "▾"; color: var(--muted); transition: transform .2s; }
+.wn-old[open] summary::after { transform: rotate(180deg); }
+.wn-old-ver { font: 700 0.8rem var(--mono); color: var(--caramel-deep); }
+.wn-old-title { font-weight: 700; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wn-old-date { display: none; }
+.wn-old ul { margin: 0; padding: 0 14px 12px 32px; display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+.wn-old ul b { color: var(--ink); }
+.wn-old-when { padding: 0 14px 6px; font-size: 0.78rem; color: var(--muted); }
 .wn-list li { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 14px 0; animation: rise .45s var(--ease-out) both; }
 .wn-list li:nth-child(2) { animation-delay: .05s; } .wn-list li:nth-child(3) { animation-delay: .1s; } .wn-list li:nth-child(4) { animation-delay: .15s; } .wn-list li:nth-child(5) { animation-delay: .2s; }
 .wn-list li + li { border-top: 1px solid var(--line); }
@@ -471,7 +485,7 @@ textarea { resize: vertical; min-height: 48px; }
 .wn-foot .btn { flex: none; white-space: nowrap; }
 @media (max-width: 600px) {
   .wn-head { padding: 18px 20px 14px; } .wn-head h2 { font-size: 1.6rem; } .wn-cookie svg { width: 70px; height: 50px; }
-  .wn-list { padding: 4px 20px; } .wn-list li { grid-template-columns: 34px 1fr; gap: 12px; padding: 12px 0; }
+  .wn-scroll { padding: 0 20px 8px; } .wn-list li { grid-template-columns: 34px 1fr; gap: 12px; padding: 12px 0; }
   .wn-icon { width: 34px; height: 34px; font-size: 1.05rem; } .wn-foot { padding: 12px 20px 16px; }
 }
 footer .linkbtn { font-size: inherit; }
@@ -1094,33 +1108,19 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
 
   <button class="results-pill" id="resultsPill" type="button" hidden>See what everyone thought ↓</button>
 
-  <footer>Ratings refresh live while this page is open. · <button class="linkbtn subtle" id="wnOpen" type="button">What's new in v1.1</button></footer>
+  <footer>Ratings refresh live while this page is open. · <button class="linkbtn subtle" id="wnOpen" type="button">What's new &amp; version history</button> · <span id="appVersion"></span></footer>
 
   <!-- What's new: pops up once per version for people who've used the app before -->
   <dialog class="whatsnew" id="whatsNew" aria-labelledby="wnTitle">
     <div class="wn-head">
       <div>
-        <span class="wn-ver">Version 1.1</span>
+        <span class="wn-ver" id="wnVer"></span>
         <h2 id="wnTitle">What's new</h2>
-        <p class="wn-date">December 1, 2026</p>
+        <p class="wn-date" id="wnDate"></p>
       </div>
       <span class="wn-cookie" id="wnCookie" aria-hidden="true"></span>
     </div>
-    <ul class="wn-list">
-      <li><span class="wn-icon" aria-hidden="true">❓</span><div><h3>Question of the Week</h3>
-        <p>A new question every Monday. Coworkers' answers stay hidden until you share yours.</p>
-        <button class="wn-go" id="wnQ" type="button">Answer this week's question →</button></div></li>
-      <li><span class="wn-icon" aria-hidden="true">💬</span><div><h3>Replies</h3>
-        <p>Reply to anyone's answer. Replies show up for everyone right away.</p></div></li>
-      <li><span class="wn-icon" aria-hidden="true">🕵️</span><div><h3>Taste profiles</h3>
-        <p>Tap any name or picture to see how they rate: favorites, hot takes, taste twin, badges and fun facts.</p>
-        <button class="wn-go" id="wnMe" type="button">See your taste profile →</button></div></li>
-      <li><span class="wn-icon" aria-hidden="true">🎨</span><div><h3>Profile pictures</h3>
-        <p>Pick a color and any emoji. Your color also themes your taste profile.</p>
-        <button class="wn-go" id="wnPic" type="button">Pick your picture →</button></div></li>
-      <li><span class="wn-icon" aria-hidden="true">📊</span><div><h3>Fairer leaderboard</h3>
-        <p>Rankings now count how many people rated a lunch, so one 5 can't outrank eight 4s.</p></div></li>
-    </ul>
+    <div class="wn-scroll" id="wnBody"></div>
     <div class="wn-foot">
       <span class="wn-known">Known issue: the rent button still does nothing.</span>
       <button class="btn primary" id="wnOk" type="button">Got it</button>
@@ -1130,6 +1130,7 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="insights.js"></script>
+<script src="changelog.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
