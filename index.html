@@ -509,6 +509,8 @@ footer .linkbtn { font-size: inherit; }
 .alumni .who { font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .alumni .had { color: var(--muted); font-size: 0.92rem; overflow-wrap: anywhere; }
 .alumni .had::before { content: "had "; }
+.alumni .own { display: inline-flex; vertical-align: -2px; margin-left: 6px; }
+.alumni .own svg { width: 18px; height: 13px; }
 .alumni .afar { font-size: 0.82rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .alum-chip { padding: 1px 8px; border-radius: 999px; background: #7a4a8c; color: #fff; font: 700 0.62rem/1.6 var(--body); letter-spacing: 0.06em; text-transform: uppercase; }
 /* answers stay hidden until you answer */
@@ -991,6 +993,13 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
           </div>
           <span class="status" id="alumStatus" role="status"></span>
         </form>
+        <div class="alum-ghost" id="alumOwnWrap" hidden>
+          <span class="eyebrow" id="alumOwnLabel">How was your lunch?</span>
+          <div class="ghost-row">
+            <div class="ghost-stars" id="alumOwn" role="radiogroup" aria-labelledby="alumOwnLabel"></div>
+            <span class="status" id="alumOwnStatus" role="status"></span>
+          </div>
+        </div>
         <div class="alum-ghost" id="alumGhostWrap" hidden>
           <span class="eyebrow" id="alumGhostLabel">Rate the office lunch from afar</span>
           <div class="ghost-row">

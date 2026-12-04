@@ -492,22 +492,28 @@
     const mine = myAbsence(state.day), open = canVoteDay();
     const first = (knownName() || "").split(/\s+/)[0];
     $("alumTitle").textContent = "Welcome back, " + (first || "alum");
-    $("alumForm").hidden = !open; $("alumClosed").hidden = open || !!(mine && (mine.ate || mine.ghost));
+    $("alumForm").hidden = !open; $("alumClosed").hidden = open || !!(mine && (mine.ate || mine.ghost || mine.ate_stars));
     if (document.activeElement !== $("alumInput") && $("alumForm").dataset.day !== state.day) {
       $("alumInput").value = mine ? (mine.ate || "") : ""; $("alumStatus").textContent = ""; $("alumForm").dataset.day = state.day;
     }
     $("alumSave").textContent = mine && mine.ate ? "Update" : "Share";
+    $("alumOwnWrap").hidden = !(state.canRateOwn && open);
     $("alumGhostWrap").hidden = !(state.canGhost && open);
-    const wrap = $("alumGhost"), cur = (mine && mine.ghost) || 0;
-    wrap.replaceChildren();
-    for (let i = 1; i <= 5; i++) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "ghost-btn" + (i <= cur ? " on" : "");
-      b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(i === cur)); b.setAttribute("aria-label", i + " biscuit" + (i > 1 ? "s" : "") + " from afar");
-      b.appendChild(cookieEl(i <= cur, { face: i }));
-      b.addEventListener("click", () => alumSave({ ghost: i === cur ? null : i }, $("alumGhostStatus"), i === cur ? "Removed" : "Saved ✓"));
-      wrap.appendChild(b);
-    }
+    // Two rows of biscuits: your own lunch, and the office lunch from afar. Tap the same one again to clear it.
+    const biscuits = (wrap, field, status, what) => {
+      const cur = (mine && mine[field]) || 0;
+      wrap.replaceChildren();
+      for (let i = 1; i <= 5; i++) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "ghost-btn" + (i <= cur ? " on" : "");
+        b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(i === cur)); b.setAttribute("aria-label", i + " biscuit" + (i > 1 ? "s" : "") + " for " + what);
+        b.appendChild(cookieEl(i <= cur, { face: i }));
+        b.addEventListener("click", () => alumSave({ [field]: i === cur ? null : i }, status, i === cur ? "Removed" : "Saved ✓"));
+        wrap.appendChild(b);
+      }
+    };
+    biscuits($("alumOwn"), "ate_stars", $("alumOwnStatus"), "your lunch");
+    biscuits($("alumGhost"), "ghost", $("alumGhostStatus"), "the office lunch");
   }
   async function alumSave(fields, st, okText) {
     if (!state.sb) return;
@@ -533,7 +539,7 @@
   });
   // The Alumni corner in the results: what alumni had, and their just-for-fun rating from afar.
   function renderAlumni(body) {
-    const rows = state.absences.filter((a) => a.day === state.day && isAlumRow(a) && ((a.ate || "").trim() || a.ghost));
+    const rows = state.absences.filter((a) => a.day === state.day && isAlumRow(a) && ((a.ate || "").trim() || a.ghost || a.ate_stars));
     if (!rows.length) return;
     const box = el("div", "alumni"), ul = el("ul");
     box.append(el("h3", null, "🎓 Alumni corner"), ul);
@@ -541,7 +547,11 @@
       const li = el("li"), mid = el("div"), who = el("div", "who");
       who.append(nameEl(isMe(a.voter_id) ? "You" : (a.voter_name || "An alum"), a.voter_id, a.voter_name), el("span", "alum-chip", "Alum"));
       mid.appendChild(who);
-      if ((a.ate || "").trim()) mid.appendChild(el("div", "had", a.ate));
+      if ((a.ate || "").trim()) {
+        const had = el("div", "had", a.ate);
+        if (state.canRateOwn && a.ate_stars) { const m = ghostMini(a.ate_stars); m.classList.add("own"); m.title = (isMe(a.voter_id) ? "You" : (a.voter_name || "They")) + " gave it " + a.ate_stars + "/5"; m.setAttribute("aria-label", "their own rating: " + a.ate_stars + " out of 5"); had.appendChild(m); }
+        mid.appendChild(had);
+      } else if (state.canRateOwn && a.ate_stars) { const g = el("div", "afar", "rated their own lunch"); g.appendChild(ghostMini(a.ate_stars)); mid.appendChild(g); }
       if (state.canGhost && a.ghost) { const g = el("div", "afar", "rates the office lunch from afar"); g.appendChild(ghostMini(a.ghost)); mid.appendChild(g); }
       if (state.oooOn && (a.ate || "").trim()) mid.appendChild(oooVoteRow(a));
       li.append(personAvatar(a.voter_name, a.voter_id), mid); ul.appendChild(li);
@@ -1969,9 +1979,11 @@
     state.votes = v.data;
     // These tables come from supabase/002_out_of_office_and_rating_votes.sql; the page still works without them.
     let [a, x] = await Promise.all([
-      state.sb.from("absences").select("day, voter_id, voter_name, ate, ghost").limit(10000),
+      state.sb.from("absences").select("day, voter_id, voter_name, ate, ghost, ate_stars").limit(10000),
       state.sb.from("rating_votes").select("day, rated_voter_id, voter_id, value").limit(50000),
     ]);
+    state.canRateOwn = !a.error; // 012_alumni_lunch_rating.sql
+    if (a.error) a = await state.sb.from("absences").select("day, voter_id, voter_name, ate, ghost").limit(10000); // before 012 is run
     state.canGhost = !a.error;
     if (a.error) a = await state.sb.from("absences").select("day, voter_id, voter_name, ate").limit(10000); // before 007 is run
     state.canShareAte = !a.error;
