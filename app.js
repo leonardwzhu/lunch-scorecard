@@ -113,6 +113,12 @@
   function stepWorkday(d, dir) { for (let i = 0; i < 7; i++) { d = shift(d, dir); if (!isNoLunchDay(d)) return d; } return d; }
   const lunchToday = isNoLunchDay(today) ? stepWorkday(today, -1) : today; // on a no-lunch day, the last lunch
   function mondayOf(d) { const w = parseYmd(d).getDay(); return shift(d, w === 0 ? -6 : 1 - w); }
+  // Alumni (config.js → alumni): after their last day they don't rate; they get the Alumni corner instead.
+  const ALUMNI = Object.fromEntries(Object.entries((window.LUNCH_CONFIG || {}).alumni || {}).map(([n, d]) => [n.trim().toLowerCase(), d]));
+  const alumSince = (name) => ALUMNI[(name || "").trim().toLowerCase()] || null;
+  const isAlumOn = (name, day) => { const d = alumSince(name); return !!d && day > d; };
+  const isAlumRow = (a) => isAlumOn(a.voter_name, a.day);
+  const meAlumOn = (day) => isAlumOn(($("voterName").value || store("lunch.name") || ""), day);
   const state = {
     day: lunchToday, sb: null, recapMonday: mondayOf(lunchToday), ins: null,
     days: {},    // date -> lunch name
@@ -144,7 +150,7 @@
   function votingOpen(d) { return d >= earliestVoteDay && d <= today; }
   function canVoteDay() { return votingOpen(state.day); }
   // Results stay hidden until you've rated that day (once voting closes, anyone can see them).
-  function resultsHidden(d) { return votingOpen(d) && !myVote(d) && !myAbsence(d); }
+  function resultsHidden(d) { return votingOpen(d) && !myVote(d) && !myAbsence(d) && !meAlumOn(d); }
   const myAbsence = (day) => state.absences.find((a) => a.day === day && isMe(a.voter_id));
   function paintStars(hover) {
     const v = hover || state.pick;
@@ -257,7 +263,7 @@
         const lunch = state.days[d];
         const rated = myVote(d), out = myAbsence(d);
         const hasData = !!lunch || state.votes.some((v) => v.day === d) || state.absences.some((a) => a.day === d);
-        const todo = !rated && !out && votingOpen(d) && !future && (hasData || d === lunchToday);
+        const todo = !rated && !out && votingOpen(d) && !future && (hasData || d === lunchToday) && !meAlumOn(d);
         if (rated) b.classList.add("rated"); else if (out) b.classList.add("out"); else if (todo) b.classList.add("todo");
         if (!hasData && !future && d !== lunchToday) b.classList.add("quiet");
         if (d === lunchToday) b.classList.add("today");
@@ -456,6 +462,11 @@
   });
 
   function renderAway() {
+    if (meAlumOn(state.day) && state.canShareAte) { // alumni: no rating, no "I was out" button, just their corner
+      $("voteForm").hidden = true; $("awayNote").hidden = true; $("awayBox").hidden = true; $("alumBox").hidden = false;
+      renderAlum(); return;
+    }
+    $("alumBox").hidden = true;
     const away = myAbsence(state.day);
     const voted = myVote(state.day);
     $("voteForm").hidden = !!away;
@@ -474,6 +485,68 @@
     }
     if (!away) delete $("ateForm").dataset.day;
     renderGhost(away);
+  }
+
+  // ---------- alumni corner (their entries live in absences, like out-of-office lunches) ----------
+  function renderAlum() {
+    const mine = myAbsence(state.day), open = canVoteDay();
+    const first = (knownName() || "").split(/\s+/)[0];
+    $("alumTitle").textContent = "Welcome back, " + (first || "alum");
+    $("alumForm").hidden = !open; $("alumClosed").hidden = open || !!(mine && (mine.ate || mine.ghost));
+    if (document.activeElement !== $("alumInput") && $("alumForm").dataset.day !== state.day) {
+      $("alumInput").value = mine ? (mine.ate || "") : ""; $("alumStatus").textContent = ""; $("alumForm").dataset.day = state.day;
+    }
+    $("alumSave").textContent = mine && mine.ate ? "Update" : "Share";
+    $("alumGhostWrap").hidden = !(state.canGhost && open);
+    const wrap = $("alumGhost"), cur = (mine && mine.ghost) || 0;
+    wrap.replaceChildren();
+    for (let i = 1; i <= 5; i++) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ghost-btn" + (i <= cur ? " on" : "");
+      b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(i === cur)); b.setAttribute("aria-label", i + " biscuit" + (i > 1 ? "s" : "") + " from afar");
+      b.appendChild(cookieEl(i <= cur, { face: i }));
+      b.addEventListener("click", () => alumSave({ ghost: i === cur ? null : i }, $("alumGhostStatus"), i === cur ? "Removed" : "Saved ✓"));
+      wrap.appendChild(b);
+    }
+  }
+  async function alumSave(fields, st, okText) {
+    if (!state.sb) return;
+    if (!knownName()) { askWho("Tell us your name first."); return; }
+    st.className = "status"; st.textContent = "Saving…";
+    let row = myAbsence(state.day);
+    if (!row) {
+      const ins = { day: state.day, voter_id: voterId, voter_name: knownName().slice(0, 40) };
+      const { error } = await state.sb.from("absences").insert(ins);
+      if (error && error.code !== "23505") { st.className = "status err"; st.textContent = "Didn't save. Check your connection and try again."; return; }
+      mergeRow(state.absences, ins, ["day", "voter_id"]); row = myAbsence(state.day);
+    }
+    const { error } = await state.sb.from("absences").update(fields).eq("day", row.day).eq("voter_id", row.voter_id);
+    if (error) { st.className = "status err"; st.textContent = "Didn't save. Try again."; return; }
+    Object.assign(row, fields);
+    st.className = "status ok"; st.textContent = okText;
+    renderAlum(); renderTally();
+  }
+  $("alumForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const ate = $("alumInput").value.trim().slice(0, 120);
+    alumSave({ ate }, $("alumStatus"), ate ? "Shared ✓" : "Removed");
+  });
+  // The Alumni corner in the results: what alumni had, and their just-for-fun rating from afar.
+  function renderAlumni(body) {
+    const rows = state.absences.filter((a) => a.day === state.day && isAlumRow(a) && ((a.ate || "").trim() || a.ghost));
+    if (!rows.length) return;
+    const box = el("div", "alumni"), ul = el("ul");
+    box.append(el("h3", null, "🎓 Alumni corner"), ul);
+    rows.forEach((a) => {
+      const li = el("li"), mid = el("div"), who = el("div", "who");
+      who.append(nameEl(isMe(a.voter_id) ? "You" : (a.voter_name || "An alum"), a.voter_id, a.voter_name), el("span", "alum-chip", "Alum"));
+      mid.appendChild(who);
+      if ((a.ate || "").trim()) mid.appendChild(el("div", "had", a.ate));
+      if (state.canGhost && a.ghost) { const g = el("div", "afar", "rates the office lunch from afar"); g.appendChild(ghostMini(a.ghost)); mid.appendChild(g); }
+      if (state.oooOn && (a.ate || "").trim()) mid.appendChild(oooVoteRow(a));
+      li.append(personAvatar(a.voter_name, a.voter_id), mid); ul.appendChild(li);
+    });
+    body.appendChild(box);
   }
 
   // ---------- ghost votes: out-of-office people say how much they like the place (never counted) ----------
@@ -505,7 +578,7 @@
     st.className = "status ok"; st.textContent = value ? "Ghost vote saved ✓" : "Ghost vote removed";
     renderTally(); renderBoard();
   }
-  const ghostsFor = (day) => state.absences.filter((a) => a.day === day && a.ghost >= 1 && a.ghost <= 5);
+  const ghostsFor = (day) => state.absences.filter((a) => a.day === day && a.ghost >= 1 && a.ghost <= 5 && !isAlumRow(a));
   function ghostMini(n) {
     const span = el("span", "ghost-mini"); span.setAttribute("aria-label", "ghost vote " + n + " out of 5");
     for (let k = 1; k <= 5; k++) span.appendChild(cookieEl(k <= n, { dots: false }));
@@ -691,7 +764,7 @@
            : "Nobody has rated this lunch yet. Be the first to tap a biscuit above.") + "</p></div></div>";
       return;
     }
-    if (!rs.length) { body.innerHTML = '<p class="empty-note">No ratings for this day yet.' + (canVoteDay() && !myAbsence(state.day) ? " Be the first to tap a biscuit above." : "") + "</p>" + ghostLine(state.day); renderAtHome(body); return; }
+    if (!rs.length) { body.innerHTML = '<p class="empty-note">No ratings for this day yet.' + (canVoteDay() && !myAbsence(state.day) && !meAlumOn(state.day) ? " Be the first to tap a biscuit above." : "") + "</p>" + ghostLine(state.day); renderAtHome(body); renderAlumni(body); return; }
     const counts = [0, 0, 0, 0, 0, 0]; rs.forEach((r) => counts[r.stars]++);
     const max = Math.max(...counts);
     let html = '<div class="tally"><div class="badge">' + cookie(true, { dots: false }) + '<div><span class="num">' + avg(rs).toFixed(1) + '</span><span class="of">OUT OF 5</span></div></div><div class="dist">';
@@ -705,7 +778,7 @@
         '<span class="lbl">' + i + cookie(true, { dots: false }) + '</span><span class="bar"><i style="width:' + (max ? (counts[i] / max) * 100 : 0) + '%"></i></span>' +
         '<span class="cnt">' + counts[i] + (counts[i] ? ' <small>' + share + "%</small>" : "") + "</span></div>";
     }
-    const outList = state.absences.filter((a) => a.day === state.day);
+    const outList = state.absences.filter((a) => a.day === state.day && !isAlumRow(a));
     const out = outList.length;
     const outBtn = out ? " · " + namesPop(out + " out of office", "Out of office", outList) : "";
     html += '</div><span class="sub">' + namesPop(rs.length + " rating" + (rs.length > 1 ? "s" : ""), "Rated by", rs) + " so far" + outBtn + "</span></div>";
@@ -736,15 +809,16 @@
       li.append(personAvatar(r.voter_name, r.voter_id), mid, sc); list.appendChild(li);
     });
     renderAtHome(body);
+    renderAlumni(body);
   }
 
   // What the out-of-office crowd had instead, so they're part of the day too.
   function renderAtHome(body) {
     if (!state.canShareAte) return;
-    const out = state.absences.filter((a) => a.day === state.day);
+    const out = state.absences.filter((a) => a.day === state.day && !isAlumRow(a));
     const shared = out.filter((a) => (a.ate || "").trim());
     if (!shared.length) {
-      if (myAbsence(state.day)) { const p = el("p", "pending", "Nobody who was out has shared their lunch yet. Be the first above!"); const box = el("div", "athome"); box.append(el("h3", null, "Meanwhile, out of office"), p); body.appendChild(box); }
+      if (myAbsence(state.day) && !meAlumOn(state.day)) { const p = el("p", "pending", "Nobody who was out has shared their lunch yet. Be the first above!"); const box = el("div", "athome"); box.append(el("h3", null, "Meanwhile, out of office"), p); body.appendChild(box); }
       return;
     }
     const box = el("div", "athome"), ul = el("ul");
@@ -897,7 +971,7 @@
     const days = {}; Object.keys(state.days).filter(workdays).forEach((d) => { days[d] = state.days[d]; });
     state.ins = LunchInsights.build({
       votes: state.votes.filter((v) => workdays(v.day)),
-      absences: state.absences.filter((a) => workdays(a.day)),
+      absences: state.absences.filter((a) => workdays(a.day) && !isAlumRow(a)),
       reactions: state.reactions, days, myId: voterId, myName: $("voterName").value.trim() || store("lunch.name") || "", isMe, today, isHidden: resultsHidden,
     });
   }
@@ -906,7 +980,7 @@
     const el = $("streakLine"); const ins = state.ins;
     const n = ins ? ins.myStreak : 0;
     const doneToday = myVote(lunchToday) || myAbsence(lunchToday);
-    if (!n || state.day !== lunchToday) { el.hidden = true; return; }
+    if (!n || state.day !== lunchToday || meAlumOn(lunchToday)) { el.hidden = true; return; }
     el.hidden = false;
     el.textContent = doneToday
       ? "🔥 You're on a " + n + "-lunch streak. Out-of-office days count too."
@@ -1092,7 +1166,7 @@
       const box = el("div", "everyone"), row = el("div", "p-people");
       box.append(el("span", "eyebrow", "Everyone's taste profiles"), row);
       all.forEach((x) => {
-        const b = el("button", "p-chip"); b.type = "button"; b.append(avatar(x.realName, x.id), document.createTextNode(x.name));
+        const b = el("button", "p-chip"); b.type = "button"; b.append(avatar(x.realName, x.id), document.createTextNode(x.name + (alumSince(x.realName) ? " 🎓" : "")));
         b.title = "See " + (x.isMe ? "your" : x.name + "'s") + " taste profile";
         b.addEventListener("click", () => openProfile(x.key, b)); row.appendChild(b);
       });
@@ -1164,6 +1238,7 @@
     const h = el("h2", "p-name", you ? "You" : P.realName); h.id = "pName";
     const meta = [P.rated + (P.rated === 1 ? " lunch rated" : " lunches rated")];
     if (P.streak >= 2) meta.push("🔥 " + P.streak + " in a row");
+    if (alumSince(P.realName)) meta.push("🎓 Alum since " + pretty(alumSince(P.realName), { month: "short", day: "numeric" }));
     hn.append(h, el("div", "p-meta", meta.join(" · ")));
     top.append(av, hn);
     if (P.rated) { const m = cookieEl(true, { face: Math.min(5, Math.max(1, Math.round(P.avg))) }); m.classList.add("p-mascot"); top.appendChild(m); }

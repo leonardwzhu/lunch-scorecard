@@ -9,4 +9,9 @@ window.LUNCH_CONFIG = {
   // Question of the week: "YYYY-MM-DD": "question" runs for that date's whole Monday–Sunday week.
   // (Easier: add them from the private owner panel instead.)
   questions: {},
+  // Alumni: people who've left but still hang out here, with their last day ("name": "YYYY-MM-DD").
+  // After that day they can't rate; they get the Alumni corner instead (what they had, plus a just-for-fun rating from afar).
+  alumni: {
+    "pissy": "2026-12-03",
+  },
 };

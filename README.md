@@ -59,6 +59,8 @@ Open the page and use **Copy message** at the bottom to get a ready-to-post mess
 
 - **What's new and version history:** after an update, people who've used the app before see a short "What's new" pop-up once, with shortcuts to try each feature, followed by every earlier update. **What's new & version history** in the footer opens it any time, and the footer shows the current version. To ship an update, add an entry at the top of [`changelog.js`](changelog.js); the pop-up shows once more for everyone.
 
+- **Alumni:** people who've left can keep hanging out. Add them under `alumni` in `config.js` with their last day (`"name": "YYYY-MM-DD"`). After that day they can't rate; instead they get a "Welcome back" card where they share what they had for lunch and can rate the office lunch "from afar" (just for fun, never counted). Their posts show in a purple **Alumni corner** under the results, separate from out of office, and they don't count toward out-of-office numbers, streaks or the recap. Their taste profile gets an "Alum since" label. Ratings from before their last day still count.
+
 ## Good to know
 
 - **Votes are tied to a browser, not a login.** Each device counts as a separate person until it's linked with the personal link above, and clearing site data starts a browser over. Anyone with someone's personal link can rate as them. That's fine for a lunch poll, but it isn't secure voting.

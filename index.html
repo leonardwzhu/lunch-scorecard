@@ -490,6 +490,27 @@ textarea { resize: vertical; min-height: 48px; }
 }
 footer .linkbtn { font-size: inherit; }
 @media (prefers-reduced-motion: reduce) { .whatsnew[open], .wn-list li { animation: none; } }
+/* ---------- alumni ---------- */
+.alum-card { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-radius: 18px;
+  background: linear-gradient(150deg, color-mix(in srgb, #7a4a8c 14%, var(--card)), color-mix(in srgb, #7a4a8c 6%, var(--card)));
+  border: 1.5px solid color-mix(in srgb, #7a4a8c 35%, transparent); }
+.alum-head { display: flex; gap: 12px; align-items: flex-start; }
+.alum-cap { font-size: 2rem; line-height: 1; transform: rotate(-12deg); }
+.alum-title { margin: 0; font: 800 1.2rem var(--display); font-variation-settings: "SOFT" 100; color: color-mix(in srgb, #7a4a8c 75%, var(--ink)); }
+.alum-sub { margin: 2px 0 0; font-size: 0.9rem; color: var(--muted); line-height: 1.45; }
+.alum-ghost { display: flex; flex-direction: column; gap: 8px; }
+.alum-closed { margin: 0; font-size: 0.88rem; color: var(--muted); font-style: italic; }
+.alumni { margin-top: 4px; padding: 14px 16px; border-radius: 16px; display: flex; flex-direction: column; gap: 10px;
+  background: color-mix(in srgb, #7a4a8c 9%, var(--card)); border: 1.5px solid color-mix(in srgb, #7a4a8c 28%, transparent); }
+.alumni h3 { margin: 0; font: 700 1rem var(--display); font-variation-settings: "SOFT" 100; color: color-mix(in srgb, #7a4a8c 75%, var(--ink)); }
+.alumni ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.alumni li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: center; }
+.alumni .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 700 0.8rem var(--body); color: #fff; }
+.alumni .who { font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.alumni .had { color: var(--muted); font-size: 0.92rem; overflow-wrap: anywhere; }
+.alumni .had::before { content: "had "; }
+.alumni .afar { font-size: 0.82rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.alum-chip { padding: 1px 8px; border-radius: 999px; background: #7a4a8c; color: #fff; font: 700 0.62rem/1.6 var(--body); letter-spacing: 0.06em; text-transform: uppercase; }
 /* answers stay hidden until you answer */
 .qotd-list li.qlocked { display: block; position: relative; padding: 14px; background: var(--bg); }
 .qlocked-rows { display: flex; flex-direction: column; gap: 12px; filter: blur(3px); opacity: .7; }
@@ -953,6 +974,34 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
         </div>
       </div>
 
+      <!-- Alumni (config.js → alumni): no rating, just their own little corner -->
+      <div class="alum-card" id="alumBox" hidden>
+        <div class="alum-head">
+          <span class="alum-cap" aria-hidden="true">🎓</span>
+          <div>
+            <p class="alum-title" id="alumTitle">Welcome back, alum</p>
+            <p class="alum-sub">You've graduated from office lunch, so your ratings don't count anymore. But there's always a seat for you in the Alumni corner.</p>
+          </div>
+        </div>
+        <form class="ate" id="alumForm">
+          <label class="eyebrow" for="alumInput">What did you have for lunch?</label>
+          <div class="editrow">
+            <input type="text" id="alumInput" maxlength="120" placeholder="e.g. a sad desk salad at the new job" autocomplete="off">
+            <button class="btn primary" type="submit" id="alumSave">Share</button>
+          </div>
+          <span class="status" id="alumStatus" role="status"></span>
+        </form>
+        <div class="alum-ghost" id="alumGhostWrap" hidden>
+          <span class="eyebrow" id="alumGhostLabel">Rate the office lunch from afar</span>
+          <div class="ghost-row">
+            <div class="ghost-stars" id="alumGhost" role="radiogroup" aria-labelledby="alumGhostLabel"></div>
+            <span class="status" id="alumGhostStatus" role="status"></span>
+          </div>
+          <p class="ghost-note">Just for fun. It shows in the Alumni corner and never counts toward the score.</p>
+        </div>
+        <p class="alum-closed" id="alumClosed" hidden>Sharing is closed for this day.</p>
+      </div>
+
       <form class="voteform" id="voteForm">
         <div class="field" id="nameField">
           <label class="eyebrow" for="voterName">Your name</label>
@@ -1042,6 +1091,7 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
           <p class="ghost-note">Ghost votes show up next to the results but never count toward the score.</p>
         </div>
       </div>
+
     </div>
   </section>
 
