@@ -488,6 +488,23 @@
   }
 
   // ---------- alumni corner (their entries live in absences, like out-of-office lunches) ----------
+  // Alumni rate with smiley stars instead of biscuits; the smile grows with the score.
+  const STAR_PATH = "M24 4L29.4 17.6L44 18.5L32.7 27.8L36.3 42L24 34.2L11.7 42L15.3 27.8L4 18.5L18.6 17.6Z";
+  function starEl(on, n) {
+    const k = 1.5 + (n || 3) * 0.9; // smile depth
+    const t = document.createElement("template");
+    t.innerHTML = '<svg class="smiley-star' + (on ? "" : " off") + '" viewBox="0 0 48 46" aria-hidden="true">' +
+      '<path class="ss-body" d="' + STAR_PATH + '"/>' +
+      '<circle class="ss-eye" cx="20" cy="23.5" r="1.7"/><circle class="ss-eye" cx="28" cy="23.5" r="1.7"/>' +
+      '<path class="ss-mouth" d="M19.5 28.2 Q24 ' + (28.2 + k).toFixed(1) + ' 28.5 28.2"/>' +
+      '<circle class="ss-cheek" cx="16.8" cy="27.6" r="1.6"/><circle class="ss-cheek" cx="31.2" cy="27.6" r="1.6"/></svg>';
+    return t.content.firstChild;
+  }
+  function starMini(n) {
+    const span = el("span", "star-mini"); span.setAttribute("role", "img"); span.setAttribute("aria-label", n + " out of 5 stars");
+    for (let i = 1; i <= 5; i++) span.appendChild(starEl(i <= n, i));
+    return span;
+  }
   function renderAlum() {
     const mine = myAbsence(state.day), open = canVoteDay();
     const first = (knownName() || "").split(/\s+/)[0];
@@ -505,9 +522,11 @@
       wrap.replaceChildren();
       for (let i = 1; i <= 5; i++) {
         const b = document.createElement("button");
-        b.type = "button"; b.className = "ghost-btn" + (i <= cur ? " on" : "");
-        b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(i === cur)); b.setAttribute("aria-label", i + " biscuit" + (i > 1 ? "s" : "") + " for " + what);
-        b.appendChild(cookieEl(i <= cur, { face: i }));
+        b.type = "button"; b.className = "star-btn" + (i <= cur ? " on" : "");
+        b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(i === cur)); b.setAttribute("aria-label", i + " star" + (i > 1 ? "s" : "") + " for " + what);
+        b.appendChild(starEl(i <= cur, i));
+        b.addEventListener("mouseenter", () => wrap.querySelectorAll(".smiley-star").forEach((sv, j) => sv.classList.toggle("off", j >= i)));
+        b.addEventListener("mouseleave", () => wrap.querySelectorAll(".smiley-star").forEach((sv, j) => sv.classList.toggle("off", j >= cur)));
         b.addEventListener("click", () => alumSave({ [field]: i === cur ? null : i }, status, i === cur ? "Removed" : "Saved ✓"));
         wrap.appendChild(b);
       }
@@ -549,10 +568,10 @@
       mid.appendChild(who);
       if ((a.ate || "").trim()) {
         const had = el("div", "had", a.ate);
-        if (state.canRateOwn && a.ate_stars) { const m = ghostMini(a.ate_stars); m.classList.add("own"); m.title = (isMe(a.voter_id) ? "You" : (a.voter_name || "They")) + " gave it " + a.ate_stars + "/5"; m.setAttribute("aria-label", "their own rating: " + a.ate_stars + " out of 5"); had.appendChild(m); }
+        if (state.canRateOwn && a.ate_stars) { const m = starMini(a.ate_stars); m.classList.add("own"); m.title = (isMe(a.voter_id) ? "You" : (a.voter_name || "They")) + " gave it " + a.ate_stars + "/5"; m.setAttribute("aria-label", "their own rating: " + a.ate_stars + " out of 5 stars"); had.appendChild(m); }
         mid.appendChild(had);
-      } else if (state.canRateOwn && a.ate_stars) { const g = el("div", "afar", "rated their own lunch"); g.appendChild(ghostMini(a.ate_stars)); mid.appendChild(g); }
-      if (state.canGhost && a.ghost) { const g = el("div", "afar", "rates the office lunch from afar"); g.appendChild(ghostMini(a.ghost)); mid.appendChild(g); }
+      } else if (state.canRateOwn && a.ate_stars) { const g = el("div", "afar", "rated their own lunch"); g.appendChild(starMini(a.ate_stars)); mid.appendChild(g); }
+      if (state.canGhost && a.ghost) { const g = el("div", "afar", "rates the office lunch from afar"); g.appendChild(starMini(a.ghost)); mid.appendChild(g); }
       if (state.oooOn && (a.ate || "").trim()) mid.appendChild(oooVoteRow(a));
       li.append(personAvatar(a.voter_name, a.voter_id), mid); ul.appendChild(li);
     });
