@@ -1793,13 +1793,7 @@
     const badge = fresh.question ? "New" : freshN ? freshN + " new" : "";
     if ($("qTabNew").textContent !== badge) $("qTabNew").textContent = badge;
     $("qTabNew").hidden = !badge;
-    // Header chip: only while this week's question is still unanswered.
-    $("qChip").hidden = !(qotdOn && QUESTION && !mine);
-    if (!$("qChip").hidden) {
-      $("qChipText").textContent = QUESTION;
-      $("qChipNew").textContent = badge; $("qChipNew").hidden = !badge;
-      $("qChip").setAttribute("aria-label", "Question of the week: " + QUESTION + (badge ? " (" + badge + ")" : "") + ". Tap to answer.");
-    }
+    renderQCard(QUESTION, mine, todays, badge);
     $("qTabDot").hidden = !(QUESTION && !mine) || !!badge;
     if (!$("qMore").hidden && (state.day !== qMoreDay || (mine && !qMoreSharing && !$("qMoreAsk").hidden))) $("qMore").hidden = true;
     $("qTab").setAttribute("aria-label", "Question of the week" + (fresh.question ? " (new question)" : freshN ? " (" + badge + ")" : QUESTION && !mine ? " (not answered yet)" : ""));
@@ -1823,6 +1817,33 @@
       det.append(sum, ul); past.appendChild(det);
     });
   }
+  // The big card at the top: this week's question with an answer box, until you've answered.
+  let qCardJustAnswered = false;
+  function renderQCard(QUESTION, mine, todays, badge) {
+    const card = $("qCard");
+    card.hidden = !(qotdOn && QUESTION);
+    document.body.classList.toggle("has-qcard", !card.hidden);
+    if (card.hidden) return;
+    const others = todays.filter((a) => !isMe(a.voter_id));
+    $("qCardAsk").hidden = !!mine; $("qCardDone").hidden = !mine;
+    if (mine) {
+      $("qCardMine").textContent = "\u201C" + mine.answer + "\u201D";
+      $("qCardSee").textContent = others.length ? "See " + (others.length === 1 ? "1 answer" : "all " + others.length + " answers") + (badge && badge !== "New" ? " (" + badge + ")" : "") + " →" : "See answers →";
+      $("qCardDone").setAttribute("aria-label", "You answered this week's question. See everyone's answers.");
+      if (qCardJustAnswered && !calm()) { qCardJustAnswered = false; $("qCardDone").animate([{ transform: "scale(.97)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 350, easing: "ease-out" }); }
+      return;
+    }
+    const sunday = shift(mondayOf(today), 6), left = Math.round((parseYmd(sunday) - parseYmd(today)) / 864e5);
+    $("qCardWhen").textContent = " · " + (left <= 0 ? "last day to answer" : left === 1 ? "1 day left" : "open through Sunday");
+    $("qCardQ").textContent = QUESTION;
+    $("qCardNew").textContent = badge === "New" ? "New" : ""; $("qCardNew").hidden = badge !== "New";
+    const faces = $("qCardFaces"); faces.replaceChildren(); others.slice(-5).forEach((a) => faces.appendChild(avatar(a.voter_name, a.voter_id)));
+    $("qCardCount").textContent = others.length
+      ? (others.length === 1 ? "1 coworker has" : others.length + " coworkers have") + " answered. Share yours to see what they said."
+      : "Nobody has answered yet. Be the first!";
+    if (others.length && matchMedia("(max-width: 600px)").matches) $("qCardCount").textContent = others.length + " answered · share yours to see theirs";
+  }
+
   // Right after you rate: ask this week's question in place, unless you've answered or said "Maybe later" today.
   let qMoreDay = null, qMoreSharing = false;
   function offerQuestion(day) {
@@ -1872,7 +1893,21 @@
     else { renderQotd(); $("qTab").focus({ preventScroll: true }); }
   }
   $("qTab").addEventListener("click", () => openDrawer(true));
-  $("qChip").addEventListener("click", () => openDrawer(true));
+  $("qCardDone").addEventListener("click", () => openDrawer(true));
+  $("qCardInput").addEventListener("input", () => { $("qCardInput").dataset.dirty = "1"; });
+  $("qCardForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const st = $("qCardStatus"), answer = $("qCardInput").value.trim().slice(0, 200);
+    if (!answer) { st.className = "status err"; st.textContent = "Type an answer first."; $("qCardInput").focus(); return; }
+    if (!knownName()) { askWho("Tell us your name first, then come back to share your answer."); return; }
+    $("qCardSave").disabled = true; st.className = "status"; st.textContent = "Sharing…";
+    qCardJustAnswered = true;
+    const res = await shareAnswer(answer);
+    $("qCardSave").disabled = false;
+    if (res.err) { qCardJustAnswered = false; st.className = "status err"; st.textContent = res.err; return; }
+    $("qCardInput").value = ""; delete $("qCardInput").dataset.dirty; st.textContent = "";
+    renderQotd();
+  });
   $("qClose").addEventListener("click", () => openDrawer(false));
   $("qBackdrop").addEventListener("click", () => openDrawer(false));
   document.addEventListener("keydown", (e) => {

@@ -323,16 +323,8 @@ textarea { resize: vertical; min-height: 48px; }
 .qotd-list li.is-new { background: color-mix(in srgb, var(--caramel) 18%, var(--card)); box-shadow: inset 3px 0 0 var(--caramel); }
 .qotd-list .new-tag { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 700 0.62rem/1.5 var(--body); letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; }
 @media (prefers-reduced-motion: reduce) { .tab-dot, .tab-new { animation: none; } }
-/* header chip: this week's question until you answer */
-.qchip { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 460px); margin-top: 2px; padding: 7px 14px 7px 7px;
   border-radius: 999px; border: 1.5px solid var(--caramel); background: var(--card); color: var(--ink); font: 600 0.92rem var(--body); cursor: pointer;
   box-shadow: 0 6px 16px -10px rgba(70, 35, 10, 0.5); transition: transform .15s, box-shadow .15s; animation: rise .5s var(--ease-out) .3s both; }
-@media (max-width: 600px) { .qchip { max-width: calc(100% - 40px); } } /* stay clear of the side tab */
-.qchip:hover { transform: translateY(-1px); box-shadow: 0 10px 20px -10px rgba(70, 35, 10, 0.55); }
-.qchip:focus-visible { outline: 3px solid var(--caramel); outline-offset: 2px; }
-.qchip-q { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--caramel-deep); color: var(--card); font: 900 0.85rem/1 var(--display); }
-.qchip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qchip-new { flex: none; padding: 3px 8px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 800 0.66rem/1.3 var(--body); font-style: normal; text-transform: uppercase; letter-spacing: 0.05em; }
 /* ---------- taste profiles ---------- */
 .who-link { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left;
   text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1.5px; text-underline-offset: 3px; transition: text-decoration-color .15s, color .15s; }
@@ -550,6 +542,53 @@ footer .linkbtn { font-size: inherit; }
 .reply-form .btn.small { padding: 6px 14px; font-size: 0.85rem; }
 .reply-form .status { flex-basis: 100%; font-size: 0.8rem; }
 .reply-form .status:empty { display: none; }
+/* ---------- question of the week card (top of the page) ---------- */
+.qcard { margin: 0 0 22px; animation: rise .5s var(--ease-out) .15s both; }
+.qcard-ask { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border-radius: 22px; color: #fff8ef;
+  background: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .13) 1.2px, transparent 1.6px) 0 0 / 14px 14px, linear-gradient(135deg, var(--caramel) 0%, var(--caramel-deep) 80%);
+  box-shadow: 0 18px 36px -20px rgba(80, 35, 5, .75); }
+.qcard-ask::after { content: "?"; position: absolute; right: -6px; top: -34px; font: 900 11rem/1 var(--display); color: rgba(255, 248, 239, .09); pointer-events: none; transform: rotate(12deg); }
+.qcard-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.qcard-badge { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #fff8ef; color: var(--caramel-deep); font: 900 1.05rem/1 var(--display);
+  box-shadow: 0 0 0 0 rgba(255, 248, 239, .6); animation: qcard-ping 2.2s ease-out infinite; }
+@keyframes qcard-ping { 0% { box-shadow: 0 0 0 0 rgba(255, 248, 239, .55); } 70%, 100% { box-shadow: 0 0 0 12px rgba(255, 248, 239, 0); } }
+.qcard-eyebrow { font: 600 0.74rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 248, 239, .9); }
+.qcard-new { padding: 3px 9px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 800 0.66rem/1.3 var(--body); font-style: normal; text-transform: uppercase; letter-spacing: 0.06em; box-shadow: 0 0 0 2px rgba(255, 248, 239, .35); }
+.qcard-q { margin: 0; position: relative; font: 900 clamp(1.5rem, 4.2vw, 2.1rem)/1.15 var(--display); font-variation-settings: "SOFT" 100; color: #fff; overflow-wrap: anywhere; }
+.qcard-form { position: relative; display: flex; gap: 8px; }
+.qcard-form input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; color: var(--ink); background: #fff8ef; border: 2px solid transparent; border-radius: 999px; padding: 12px 18px; }
+.qcard-form input:focus { outline: none; border-color: #fff; box-shadow: 0 0 0 4px rgba(255, 248, 239, .3); }
+.qcard-btn { flex: none; border: none; border-radius: 999px; padding: 0 22px; background: var(--ink); color: #fff8ef; font: 800 0.95rem var(--body); cursor: pointer; transition: transform .12s; }
+.qcard-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.qcard-btn:disabled { opacity: .6; cursor: default; }
+.qcard-foot { position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 26px; }
+.qcard-faces { display: flex; }
+.qcard-faces .avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 0.6rem var(--body); color: #fff; margin-left: -7px; box-shadow: 0 0 0 2px var(--caramel-deep); }
+.qcard-faces .avatar:first-child { margin-left: 0; }
+.qcard-faces .avatar.has-emoji { font-size: 0.85rem; }
+.qcard-count { font-size: 0.88rem; color: rgba(255, 248, 239, .92); }
+.qcard .status { color: #fff; }
+.qcard .status.err { color: #ffd9d4; }
+.qcard-done { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border-radius: 16px; text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  background: var(--card); border: 1.5px solid color-mix(in srgb, var(--caramel) 45%, transparent); transition: border-color .15s, transform .15s; }
+.qcard-done:hover { border-color: var(--caramel); transform: translateY(-1px); }
+.qcard-check { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ok); color: #fff; font-weight: 900; }
+.qcard-done-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92rem; color: var(--muted); }
+.qcard-done-text b { color: var(--ink); }
+.qcard-see { flex: none; font-weight: 700; font-size: 0.88rem; color: var(--caramel-deep); }
+@media (max-width: 600px) {
+  .qcard-ask { padding: 16px; border-radius: 18px; gap: 10px; }
+  .qcard-badge { width: 26px; height: 26px; font-size: 0.95rem; }
+  .qcard-eyebrow { font-size: 0.66rem; letter-spacing: 0.12em; }
+  .qcard-when { display: none; }
+  .qcard-ask::after { font-size: 8rem; top: -24px; }
+  .qcard-form input { padding: 11px 14px; font-size: 0.95rem; }
+  .qcard-btn { padding: 0 16px; }
+  .qcard-count { font-size: 0.82rem; }
+  .qcard-done { flex-wrap: wrap; } .qcard-done-text { flex-basis: calc(100% - 44px); } .qcard-see { margin-left: 40px; }
+}
+body.has-qcard .side-tab { display: none; } /* the card replaces the tab while there's a question: it opens the same answers */
+@media (prefers-reduced-motion: reduce) { .qcard, .qcard-badge { animation: none; } }
 /* the follow-up box under the rating form */
 .qmore { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: color-mix(in srgb, var(--caramel) 14%, var(--card));
   border: 1.5px solid color-mix(in srgb, var(--caramel) 45%, transparent); animation: qmore-in .45s cubic-bezier(.2, .9, .3, 1) both; }
@@ -865,10 +904,6 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
       <span class="tag">Daily lunch poll</span>
       <h1>Lunch Scorecard</h1>
       <p>Rate today's lunch from 1 to 5 biscuits, then see what everyone else thought.</p>
-      <!-- This week's question, only until you've answered it -->
-      <button class="qchip" id="qChip" type="button" aria-controls="qDrawer" hidden>
-        <b class="qchip-q" aria-hidden="true">?</b><span class="qchip-text" id="qChipText"></span><i class="qchip-new" id="qChipNew" hidden></i>
-      </button>
     </div>
     <div class="hero-side">
       <button class="rent-joke" id="rentJoke" type="button" aria-expanded="false" aria-controls="rentBubble">Help pay Leonard's rent</button>
@@ -928,6 +963,32 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
     </div>
     <div class="drawer-body" id="pBody"></div>
   </aside>
+
+  <!-- This week's question, front and center: answer right here. Shrinks to a slim bar once you've answered. -->
+  <section class="qcard" id="qCard" aria-labelledby="qCardQ" hidden>
+    <div class="qcard-ask" id="qCardAsk">
+      <div class="qcard-top">
+        <span class="qcard-badge" aria-hidden="true">?</span>
+        <span class="qcard-eyebrow">Question of the week<span class="qcard-when" id="qCardWhen"></span></span>
+        <i class="qcard-new" id="qCardNew" hidden></i>
+      </div>
+      <h2 class="qcard-q" id="qCardQ"></h2>
+      <form class="qcard-form" id="qCardForm">
+        <input type="text" id="qCardInput" maxlength="200" placeholder="Type your answer…" autocomplete="off" aria-label="Your answer">
+        <button class="qcard-btn" type="submit" id="qCardSave">Share</button>
+      </form>
+      <div class="qcard-foot">
+        <span class="qcard-faces" id="qCardFaces" aria-hidden="true"></span>
+        <span class="qcard-count" id="qCardCount"></span>
+        <span class="status" id="qCardStatus" role="status"></span>
+      </div>
+    </div>
+    <button class="qcard-done" id="qCardDone" type="button" aria-controls="qDrawer" hidden>
+      <span class="qcard-check" aria-hidden="true">✓</span>
+      <span class="qcard-done-text"><b>You answered</b> <span id="qCardMine"></span></span>
+      <span class="qcard-see" id="qCardSee">See everyone's answers →</span>
+    </button>
+  </section>
 
   <main class="cols">
     <div class="col col-a">
