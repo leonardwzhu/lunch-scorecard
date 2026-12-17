@@ -1505,7 +1505,7 @@
   $("wnOk").addEventListener("click", () => closeWhatsNew());
   $("wnOpen").addEventListener("click", openWhatsNew);
   function maybeWhatsNew() {
-    if (!APP_VERSION || store("lunch.seenVersion") === APP_VERSION) return;
+    if (!APP_VERSION || store("lunch.seenVersion") === APP_VERSION || document.body.classList.contains("meal-only")) return;
     // Brand-new people get the welcome card instead; they'll never need "what changed".
     if (!knownName() || !$("welcomeBox").hidden || !$("whoBox").hidden) { store("lunch.seenVersion", APP_VERSION); return; }
     setTimeout(() => { if ($("pDrawer").hidden && $("qDrawer").hidden) openWhatsNew(); }, 700);
@@ -2006,7 +2006,11 @@
     renderAdmin(); renderQotd();
   });
   // ---------- special meals (013_special_meals.sql): company dinners and the like, rated on their own ----------
-  let meals = [], mealVotes = [], mealsOn = false, confirmMealDel = null;
+  let meals = [], mealVotes = [], mealsOn = false, mealsLoaded = false, confirmMealDel = null;
+  // A shareable link to one meal: https://…/lunch-scorecard/#meal=12 shows just that meal's card.
+  const mealOnly = (() => { const m = /^#meal=(\d{1,12})$/.exec(location.hash); return m ? Number(m[1]) : null; })();
+  if (mealOnly) { document.body.classList.add("meal-only"); $("mealOnlyBack").hidden = false; }
+  const mealLink = (id) => location.href.split("#")[0].split("?")[0] + "#meal=" + id;
   const mealDrafts = {}; // meal id -> { stars, comment } while someone is rating
   async function loadMeals() {
     if (!state.sb) return;
@@ -2014,7 +2018,7 @@
       state.sb.from("meals").select("id, day, name").limit(500),
       state.sb.from("meal_votes").select("meal_id, voter_id, voter_name, stars, comment, updated_at").limit(10000),
     ]);
-    mealsOn = !m.error && !v.error;
+    mealsOn = !m.error && !v.error; mealsLoaded = true;
     meals = mealsOn ? m.data : []; mealVotes = mealsOn ? v.data : [];
     renderMeals(); renderMealAdmin();
   }
@@ -2026,7 +2030,13 @@
   const mealRank = (m) => (m.day === today ? 0 : m.day > today ? 1 : 2); // today's first, then coming up, then recent
   function mealWhen(d) { return d === today ? "Today" : d === shift(today, 1) ? "Tomorrow" : d === shift(today, -1) ? "Yesterday" : pretty(d, { weekday: "short", month: "short", day: "numeric" }); }
   function renderMeals() {
-    const box = $("mealsBox"), list = mealsOn ? shownMeals() : [];
+    const box = $("mealsBox");
+    let list = mealsOn ? shownMeals() : [];
+    if (mealOnly) {
+      const m = meals.find((x) => x.id === mealOnly);
+      list = m ? [m] : [];
+      if (!m && mealsLoaded) { box.hidden = false; box.replaceChildren(el("p", "meal-only-gone", "That meal isn't here anymore.")); return; }
+    }
     // Keep typing in a review box when a coworker's rating arrives live.
     const act = document.activeElement, keepId = act && act.dataset && act.dataset.meal, caret = keepId ? act.selectionStart : 0;
     box.hidden = !list.length; box.replaceChildren();
@@ -2118,7 +2128,14 @@
         meals = meals.filter((x) => x.id !== m.id); mealVotes = mealVotes.filter((v) => v.meal_id !== m.id);
         renderMeals(); renderMealAdmin(); $("mealStatus").className = "status ok"; $("mealStatus").textContent = "Deleted";
       });
-      const acts = el("span", "qa"); acts.appendChild(del); li.appendChild(acts); list.appendChild(li);
+      const copy = el("button", "linkbtn subtle", "Copy link"); copy.type = "button"; copy.title = mealLink(m.id);
+      copy.addEventListener("click", () => {
+        const url = mealLink(m.id), st = $("mealStatus");
+        const done = () => { st.className = "status ok"; st.textContent = "Link copied: " + url; };
+        if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => { st.className = "status"; st.textContent = url; });
+        else { st.className = "status"; st.textContent = url; }
+      });
+      const acts = el("span", "qa"); acts.append(copy, del); li.appendChild(acts); list.appendChild(li);
     });
   }
   $("mealForm").addEventListener("submit", async (e) => {

@@ -624,6 +624,12 @@ body.has-qcard .side-tab { display: none; } /* the card replaces the tab while t
 .admin-sub { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .admin-subtitle { margin: 0; font: 800 1.1rem var(--display); color: var(--ink); }
 @media (max-width: 600px) { .meal { padding: 18px 16px; border-radius: 18px; } }
+/* a link to just one special meal (#meal=ID): only its card, nothing else */
+body.meal-only main.cols, body.meal-only #qCard, body.meal-only .side-tab, body.meal-only footer, body.meal-only #resultsPill { display: none !important; }
+body.meal-only .meals { margin-bottom: 10px; }
+.meal-only-gone { margin: 0; padding: 20px; border-radius: 18px; background: var(--card); color: var(--muted); text-align: center; }
+.meal-only-back { margin: 0 0 30px; text-align: center; font-size: 0.92rem; }
+.meal-only-back a { color: var(--caramel-deep); font-weight: 700; text-underline-offset: 3px; }
 /* the follow-up box under the rating form */
 .qmore { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: color-mix(in srgb, var(--caramel) 14%, var(--card));
   border: 1.5px solid color-mix(in srgb, var(--caramel) 45%, transparent); animation: qmore-in .45s cubic-bezier(.2, .9, .3, 1) both; }
@@ -1027,6 +1033,7 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
 
   <!-- Special meals the owner added (013_special_meals.sql): rated separately from lunch -->
   <section class="meals" id="mealsBox" aria-label="Special meals" hidden></section>
+  <p class="meal-only-back" id="mealOnlyBack" hidden><a href="./">See the rest of the Lunch Scorecard →</a></p>
 
   <main class="cols">
     <div class="col col-a">
