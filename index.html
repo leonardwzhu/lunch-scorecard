@@ -587,6 +587,43 @@ footer .linkbtn { font-size: inherit; }
 }
 body.has-qcard .side-tab { display: none; } /* the card replaces the tab while there's a question: it opens the same answers */
 @media (prefers-reduced-motion: reduce) { .qcard, .qcard-badge { animation: none; } }
+/* ---------- special meals ---------- */
+.meals { display: flex; flex-direction: column; gap: 14px; margin: 0 0 22px; }
+.meal { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 22px; color: #f6eee4;
+  background: radial-gradient(circle at 1px 1px, rgba(255, 230, 170, .16) 1px, transparent 1.5px) 0 0 / 18px 18px, linear-gradient(140deg, #2f2a4a 0%, #4a2e3e 100%);
+  box-shadow: 0 18px 36px -20px rgba(30, 15, 40, .8); animation: rise .5s var(--ease-out) both; }
+.meal-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.meal-eyebrow { font: 600 0.74rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #f3c76b; }
+.meal-name { margin: 0; font: 900 clamp(1.5rem, 4.2vw, 2rem)/1.1 var(--display); font-variation-settings: "SOFT" 100; color: #fff; overflow-wrap: anywhere; }
+.meal-note { margin: 0; color: rgba(246, 238, 228, .8); font-size: 0.92rem; }
+.meal-stars { display: grid; grid-template-columns: repeat(5, minmax(0, 64px)); gap: 8px; }
+.meal-star { padding: 0; border: none; background: none; cursor: pointer; border-radius: 10px; aspect-ratio: 64 / 46; transition: transform .12s; }
+.meal-star:hover { transform: translateY(-2px) rotate(-3deg); }
+.meal-star:focus-visible { outline: 3px solid #f3c76b; outline-offset: 2px; }
+.meal-star svg { width: 100%; height: 100%; }
+.meal-form { display: flex; flex-direction: column; gap: 8px; }
+.meal-form textarea { font: inherit; font-size: 0.95rem; color: var(--ink); background: #fbf6ef; border: 2px solid transparent; border-radius: 14px; padding: 10px 14px; resize: vertical; min-height: 2.6em; }
+.meal-form textarea:focus { outline: none; border-color: #f3c76b; }
+.meal-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.meal-save { border: none; border-radius: 999px; padding: 10px 20px; background: #f3c76b; color: #2f2a4a; font: 800 0.92rem var(--body); cursor: pointer; }
+.meal-save:disabled { opacity: .55; cursor: default; }
+.meal .status { color: #fff; } .meal .status.err { color: #ffc9c2; } .meal .status.ok { color: #b9e39a; }
+.meal-hint { font-size: 0.85rem; color: rgba(246, 238, 228, .75); }
+.meal-results { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(246, 238, 228, .18); }
+.meal-avg { display: flex; align-items: baseline; gap: 8px; }
+.meal-avg b { font: 900 2rem/1 var(--display); color: #f3c76b; }
+.meal-avg span { font-size: 0.88rem; color: rgba(246, 238, 228, .8); }
+.meal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.meal-list li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start; }
+.meal-list .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 0.75rem var(--body); color: #fff; }
+.meal-list .who { font-weight: 700; color: #fff; }
+.meal-list .who .who-link:hover { color: #f3c76b; }
+.meal-list .note { font-size: 0.9rem; color: rgba(246, 238, 228, .85); overflow-wrap: anywhere; }
+.meal-list .ghost-mini svg { width: 16px; height: 12px; }
+.meal-locked { margin: 0; font-size: 0.9rem; color: rgba(246, 238, 228, .85); }
+.admin-sub { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.admin-subtitle { margin: 0; font: 800 1.1rem var(--display); color: var(--ink); }
+@media (max-width: 600px) { .meal { padding: 18px 16px; border-radius: 18px; } }
 /* the follow-up box under the rating form */
 .qmore { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: color-mix(in srgb, var(--caramel) 14%, var(--card));
   border: 1.5px solid color-mix(in srgb, var(--caramel) 45%, transparent); animation: qmore-in .45s cubic-bezier(.2, .9, .3, 1) both; }
@@ -988,6 +1025,9 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
     </button>
   </section>
 
+  <!-- Special meals the owner added (013_special_meals.sql): rated separately from lunch -->
+  <section class="meals" id="mealsBox" aria-label="Special meals" hidden></section>
+
   <main class="cols">
     <div class="col col-a">
   <section class="card o1 ballot" aria-labelledby="lunchName">
@@ -1238,6 +1278,19 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
       <span class="status" id="qStatus" role="status"></span>
     </form>
     <ul class="admin-list" id="qList"></ul>
+    <div class="admin-sub" id="mealAdmin" hidden>
+      <h3 class="admin-subtitle">Special meals</h3>
+      <p class="empty-note">Company dinners, team outings and so on. Everyone can rate them from the day of the meal for a week; they never count toward the lunch leaderboard.</p>
+      <form class="admin-form" id="mealForm">
+        <div class="admin-row">
+          <input type="date" id="mealDate" aria-label="Date of the meal" required>
+          <input type="text" id="mealName" maxlength="80" placeholder="e.g. Company holiday dinner" aria-label="Meal name" autocomplete="off">
+          <button class="btn primary" type="submit" id="mealSave">Add meal</button>
+        </div>
+        <span class="status" id="mealStatus" role="status"></span>
+      </form>
+      <ul class="admin-list" id="mealList"></ul>
+    </div>
     <button class="linkbtn subtle" id="adminOff" type="button">Hide owner tools on this device</button>
   </section>
 

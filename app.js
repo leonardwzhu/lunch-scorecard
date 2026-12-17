@@ -1961,6 +1961,7 @@
     const card = $("adminCard");
     card.hidden = !isAdmin;
     if (!isAdmin) return;
+    renderMealAdmin();
     const thisMon = mondayOf(today);
     if (!$("qDate").value) $("qDate").value = weekKey(today) ? shift(thisMon, 7) : thisMon; // next free week
     const list = $("qList"); list.replaceChildren();
@@ -2004,6 +2005,136 @@
     st.className = "status ok"; st.textContent = "Saved for " + (mondayOf(d) === mondayOf(today) ? "this week" : "the week of " + pretty(mondayOf(d), { month: "short", day: "numeric" })) + " ✓";
     renderAdmin(); renderQotd();
   });
+  // ---------- special meals (013_special_meals.sql): company dinners and the like, rated on their own ----------
+  let meals = [], mealVotes = [], mealsOn = false, confirmMealDel = null;
+  const mealDrafts = {}; // meal id -> { stars, comment } while someone is rating
+  async function loadMeals() {
+    if (!state.sb) return;
+    const [m, v] = await Promise.all([
+      state.sb.from("meals").select("id, day, name").limit(500),
+      state.sb.from("meal_votes").select("meal_id, voter_id, voter_name, stars, comment, updated_at").limit(10000),
+    ]);
+    mealsOn = !m.error && !v.error;
+    meals = mealsOn ? m.data : []; mealVotes = mealsOn ? v.data : [];
+    renderMeals(); renderMealAdmin();
+  }
+  const mealVotesFor = (id) => mealVotes.filter((v) => v.meal_id === id).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  const myMealVote = (id) => mealVotes.find((v) => v.meal_id === id && isMe(v.voter_id));
+  // Shown from the day before (as "coming up") until a week after, like the lunch rating window.
+  const shownMeals = () => meals.filter((m) => m.day >= shift(today, -MAX_BACK_DAYS) && m.day <= shift(today, 1))
+    .sort((a, b) => mealRank(a) - mealRank(b) || (a.day < today ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day)) || a.id - b.id);
+  const mealRank = (m) => (m.day === today ? 0 : m.day > today ? 1 : 2); // today's first, then coming up, then recent
+  function mealWhen(d) { return d === today ? "Today" : d === shift(today, 1) ? "Tomorrow" : d === shift(today, -1) ? "Yesterday" : pretty(d, { weekday: "short", month: "short", day: "numeric" }); }
+  function renderMeals() {
+    const box = $("mealsBox"), list = mealsOn ? shownMeals() : [];
+    // Keep typing in a review box when a coworker's rating arrives live.
+    const act = document.activeElement, keepId = act && act.dataset && act.dataset.meal, caret = keepId ? act.selectionStart : 0;
+    box.hidden = !list.length; box.replaceChildren();
+    list.forEach((m) => box.appendChild(mealCard(m)));
+    if (keepId) { const t = box.querySelector('textarea[data-meal="' + keepId + '"]'); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(caret, caret); } }
+  }
+  function mealCard(m) {
+    const card = el("article", "meal"), rs = mealVotesFor(m.id), mine = myMealVote(m.id);
+    const upcoming = m.day > today, alum = meAlumOn(m.day);
+    const top = el("div", "meal-top"); top.appendChild(el("span", "meal-eyebrow", "🍽️ Special meal · " + mealWhen(m.day)));
+    const h = el("h2", "meal-name", m.name); h.id = "meal-" + m.id; card.setAttribute("aria-labelledby", h.id);
+    card.append(top, h);
+    if (upcoming) { card.appendChild(el("p", "meal-note", "Rating opens " + (m.day === shift(today, 1) ? "tomorrow" : mealWhen(m.day)) + ". Enjoy!")); return card; }
+    if (!alum) {
+      const d = mealDrafts[m.id] || (mealDrafts[m.id] = { stars: mine ? mine.stars : 0, comment: mine ? mine.comment || "" : "" });
+      const form = el("form", "meal-form");
+      form.appendChild(el("span", "meal-eyebrow", mine ? "Your rating" : "How was it?"));
+      const stars = el("div", "meal-stars"); stars.setAttribute("role", "radiogroup"); stars.setAttribute("aria-label", "Your rating for " + m.name);
+      for (let i = 1; i <= 5; i++) {
+        const b = el("button", "meal-star"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.stars === i)); b.setAttribute("aria-label", i + " biscuit" + (i > 1 ? "s" : ""));
+        b.appendChild(cookieEl(i <= d.stars, { face: i }));
+        b.addEventListener("click", () => { d.stars = i; renderMeals(); const t = $("mealsBox").querySelector('textarea[data-meal="' + m.id + '"]'); if (t && t.value.trim().length < MIN_REVIEW) t.focus(); });
+        stars.appendChild(b);
+      }
+      const ta = el("textarea"); ta.rows = 2; ta.maxLength = 200; ta.placeholder = "What made it good or bad? (required)"; ta.value = d.comment; ta.dataset.meal = m.id;
+      ta.setAttribute("aria-label", "Your review of " + m.name);
+      const row = el("div", "meal-row"), save = el("button", "meal-save", mine ? "Update rating" : "Save rating"), st = el("span", "status"); st.setAttribute("role", "status");
+      save.type = "submit";
+      const changed = !mine || mine.stars !== d.stars || (mine.comment || "") !== d.comment.trim();
+      const hint = !d.stars ? "Tap a biscuit to pick your score." : d.comment.trim().length < MIN_REVIEW ? "Write a short review to save your rating." : "";
+      save.disabled = !d.stars || d.comment.trim().length < MIN_REVIEW || !changed;
+      ta.addEventListener("input", () => { d.comment = ta.value; const ok = d.stars && d.comment.trim().length >= MIN_REVIEW; save.disabled = !ok; hintEl.textContent = !d.stars ? "Tap a biscuit to pick your score." : ok ? "" : "Write a short review to save your rating."; });
+      const hintEl = el("span", "meal-hint", mine && !changed ? "" : hint);
+      row.append(save, hintEl, st);
+      form.append(stars, ta, row);
+      form.addEventListener("submit", (e) => { e.preventDefault(); saveMealVote(m, d, st, save); });
+      card.appendChild(form);
+    }
+    // Results: like lunch, they show once you've rated (alumni can always look).
+    const res = el("div", "meal-results");
+    if (!rs.length) res.appendChild(el("p", "meal-locked", "No ratings yet. Be the first!"));
+    else if (!mine && !alum) res.appendChild(el("p", "meal-locked", "Rate it to see what " + (rs.length === 1 ? "1 coworker" : rs.length + " coworkers") + " thought."));
+    else {
+      const avgV = rs.reduce((t, r) => t + r.stars, 0) / rs.length, a = el("div", "meal-avg");
+      a.append(el("b", null, avgV.toFixed(1)), el("span", null, "out of 5 · " + rs.length + (rs.length === 1 ? " rating" : " ratings")));
+      const ul = el("ul", "meal-list");
+      rs.forEach((r) => {
+        const li = el("li"), mid = el("div"), who = el("div", "who");
+        who.appendChild(nameEl(isMe(r.voter_id) ? "You" : (r.voter_name || "A coworker"), r.voter_id, r.voter_name));
+        mid.appendChild(who); if (r.comment) mid.appendChild(el("div", "note", r.comment));
+        li.append(personAvatar(r.voter_name, r.voter_id), mid, ghostMini(r.stars)); ul.appendChild(li);
+      });
+      res.append(a, ul);
+    }
+    card.appendChild(res);
+    return card;
+  }
+  async function saveMealVote(m, d, st, btn) {
+    const name = knownName().slice(0, 40);
+    if (!name) { askWho("Tell us your name first, then save your rating."); return; }
+    if (!d.stars || d.comment.trim().length < MIN_REVIEW) return;
+    const mine = myMealVote(m.id);
+    const row = { meal_id: m.id, voter_id: mine ? mine.voter_id : voterId, voter_name: name, stars: d.stars, comment: d.comment.trim().slice(0, 200), updated_at: new Date().toISOString() };
+    btn.disabled = true; st.className = "status"; st.textContent = "Saving…";
+    const { error } = await state.sb.from("meal_votes").upsert(row);
+    if (error) { btn.disabled = false; st.className = "status err"; st.textContent = /closed/i.test(error.message) ? "Rating is closed for this meal." : "Didn't save. Try again."; return; }
+    mergeRow(mealVotes, row, ["meal_id", "voter_id"]); delete mealDrafts[m.id];
+    renderMeals(); renderMealAdmin();
+    const card = $("meal-" + m.id); if (card) { const s = card.closest(".meal").querySelector(".status"); if (s) { s.className = "status ok"; s.textContent = "Saved ✓"; } }
+    crumbBurst(card);
+  }
+  // Owner panel: add and remove special meals.
+  function renderMealAdmin() {
+    $("mealAdmin").hidden = !(isAdmin && mealsOn);
+    if ($("mealAdmin").hidden) return;
+    if (!$("mealDate").value) $("mealDate").value = today;
+    const list = $("mealList"); list.replaceChildren();
+    const all = meals.slice().sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id).slice(0, 15);
+    if (!all.length) { list.appendChild(el("li", "admin-empty", "No special meals yet. Add one above.")); return; }
+    all.forEach((m) => {
+      const n = mealVotesFor(m.id).length, li = el("li", m.day < shift(today, -MAX_BACK_DAYS) ? "past" : m.day === today ? "today" : "");
+      li.append(el("span", "qd", mealWhen(m.day)), el("span", "qq", m.name + " · " + n + (n === 1 ? " rating" : " ratings")));
+      const del = el("button", "linkbtn subtle del", confirmMealDel === m.id ? "Confirm delete" : "Delete"); del.type = "button";
+      del.addEventListener("click", async () => {
+        if (confirmMealDel !== m.id) { confirmMealDel = m.id; renderMealAdmin(); return; }
+        confirmMealDel = null;
+        const { error } = await state.sb.rpc("delete_meal", { token: adminToken, meal: m.id });
+        if (error) { $("mealStatus").className = "status err"; $("mealStatus").textContent = "Couldn't delete it. Try again."; return; }
+        meals = meals.filter((x) => x.id !== m.id); mealVotes = mealVotes.filter((v) => v.meal_id !== m.id);
+        renderMeals(); renderMealAdmin(); $("mealStatus").className = "status ok"; $("mealStatus").textContent = "Deleted";
+      });
+      const acts = el("span", "qa"); acts.appendChild(del); li.appendChild(acts); list.appendChild(li);
+    });
+  }
+  $("mealForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = $("mealDate").value, n = $("mealName").value.trim(), st = $("mealStatus");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { st.className = "status err"; st.textContent = "Pick a date."; return; }
+    if (n.length < 2) { st.className = "status err"; st.textContent = "Name the meal."; return; }
+    $("mealSave").disabled = true; st.className = "status"; st.textContent = "Adding…";
+    const { data, error } = await state.sb.rpc("add_meal", { token: adminToken, d, n });
+    $("mealSave").disabled = false;
+    if (error) { st.className = "status err"; st.textContent = "Couldn't add it. Try again."; return; }
+    if (typeof data === "number" && !meals.some((x) => x.id === data)) meals.push({ id: data, day: d, name: n });
+    $("mealName").value = ""; st.className = "status ok"; st.textContent = "Added for " + mealWhen(d).toLowerCase() + " ✓";
+    renderMeals(); renderMealAdmin();
+  });
+
   $("adminOff").addEventListener("click", () => { store("lunch.adminToken", ""); adminToken = ""; isAdmin = false; renderAdmin(); });
 
   // ---------- boot ----------
@@ -2061,6 +2192,7 @@
   const timer = setTimeout(() => { if (!state.loaded) banner("Results are taking a while to load. They'll appear as soon as they arrive."); }, 10000);
   loadAll().finally(() => clearTimeout(timer));
   loadQotd().then(checkAdmin).then(loadPics).then(maybeWhatsNew);
+  loadMeals();
 
   // Live updates while the page is open.
   state.sb.channel("lunch")
@@ -2077,6 +2209,10 @@
       if (p.new && p.new.day) { mergeRow(state.reactions, p.new, ["day", "rated_voter_id", "voter_id"]); renderTally(); }
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "questions" }, () => { loadQotd(); })
+    .on("postgres_changes", { event: "*", schema: "public", table: "meals" }, () => { loadMeals(); })
+    .on("postgres_changes", { event: "*", schema: "public", table: "meal_votes" }, (p) => {
+      if (p.new && p.new.meal_id) { mergeRow(mealVotes, p.new, ["meal_id", "voter_id"]); renderMeals(); renderMealAdmin(); }
+    })
     .on("postgres_changes", { event: "*", schema: "public", table: "profile_pictures" }, (p) => {
       if (p.new && p.new.name_key) { pics[p.new.name_key] = { color: p.new.color, emoji: p.new.emoji }; rerenderPeople(); }
     })

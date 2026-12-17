@@ -61,6 +61,8 @@ Open the page and use **Copy message** at the bottom to get a ready-to-post mess
 
 - **Alumni:** people who've left can keep hanging out. Add them under `alumni` in `config.js` with their last day (`"name": "YYYY-MM-DD"`). After that day they can't rate; instead they get a "Welcome back" card where they share what they had for lunch, rate their own lunch with 1–5 smiley stars (run [`supabase/012_alumni_lunch_rating.sql`](supabase/012_alumni_lunch_rating.sql) once), and can rate the office lunch "from afar" (just for fun, never counted). Their posts show in a purple **Alumni corner** under the results, separate from out of office, and they don't count toward out-of-office numbers, streaks or the recap. Their taste profile gets an "Alum since" label. Ratings from before their last day still count.
 
+- **Special meals:** for company dinners and outings. Run [`supabase/013_special_meals.sql`](supabase/013_special_meals.sql) once (it needs 009's owner key). Your owner panel then has a **Special meals** section: pick a date, name the meal, **Add meal**. It shows as a dark card at the top of the page the day before ("Rating opens tomorrow") and from the day of the meal for a week, where everyone rates it with biscuits plus a short review and sees the results once they've rated. Special meals have their own ratings and never count toward the lunch leaderboard, streaks or recap. Deleting a meal removes its ratings too.
+
 ## Good to know
 
 - **Votes are tied to a browser, not a login.** Each device counts as a separate person until it's linked with the personal link above, and clearing site data starts a browser over. Anyone with someone's personal link can rate as them. That's fine for a lunch poll, but it isn't secure voting.
