@@ -554,7 +554,7 @@ footer .linkbtn { font-size: inherit; }
 .qcard-new { padding: 3px 9px; border-radius: 999px; background: var(--wrapper-red); color: #fff; font: 800 0.66rem/1.3 var(--body); font-style: normal; text-transform: uppercase; letter-spacing: 0.06em; box-shadow: 0 0 0 2px rgba(255, 248, 239, .35); }
 .qcard-q { margin: 0; position: relative; font: 900 clamp(1.5rem, 4.2vw, 2.1rem)/1.15 var(--display); font-variation-settings: "SOFT" 100; color: #fff; overflow-wrap: anywhere; }
 .qcard-form { position: relative; display: flex; gap: 8px; }
-.qcard-form input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; color: var(--ink); background: #fff8ef; border: 2px solid transparent; border-radius: 999px; padding: 12px 18px; }
+.qcard-form input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; color: #3a2416; caret-color: #3a2416; background: #fff8ef; border: 2px solid transparent; border-radius: 999px; padding: 12px 18px; }
 .qcard-form input:focus { outline: none; border-color: #fff; box-shadow: 0 0 0 4px rgba(255, 248, 239, .3); }
 .qcard-btn { flex: none; border: none; border-radius: 999px; padding: 0 22px; background: var(--ink); color: #fff8ef; font: 800 0.95rem var(--body); cursor: pointer; transition: transform .12s; }
 .qcard-btn:hover:not(:disabled) { transform: translateY(-1px); }
@@ -602,7 +602,8 @@ body.has-qcard .side-tab { display: none; } /* the card replaces the tab while t
 .meal-star:focus-visible { outline: 3px solid #f3c76b; outline-offset: 2px; }
 .meal-star svg { width: 100%; height: 100%; }
 .meal-form { display: flex; flex-direction: column; gap: 8px; }
-.meal-form textarea { font: inherit; font-size: 0.95rem; color: var(--ink); background: #fbf6ef; border: 2px solid transparent; border-radius: 14px; padding: 10px 14px; resize: vertical; min-height: 2.6em; }
+.meal-form textarea { font: inherit; font-size: 0.95rem; color: #3a2416; caret-color: #3a2416; background: #fbf6ef; border: 2px solid transparent; border-radius: 14px; padding: 10px 14px; resize: vertical; min-height: 2.6em; }
+.meal-form textarea::placeholder, .qcard-form input::placeholder { color: #8a7360; opacity: 1; } /* these boxes stay light in dark mode too */
 .meal-form textarea:focus { outline: none; border-color: #f3c76b; }
 .meal-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .meal-save { border: none; border-radius: 999px; padding: 10px 20px; background: #f3c76b; color: #2f2a4a; font: 800 0.92rem var(--body); cursor: pointer; }
