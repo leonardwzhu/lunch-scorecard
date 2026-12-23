@@ -625,6 +625,19 @@ body.has-qcard .side-tab { display: none; } /* the card replaces the tab while t
 .admin-sub { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .admin-subtitle { margin: 0; font: 800 1.1rem var(--display); color: var(--ink); }
 @media (max-width: 600px) { .meal { padding: 18px 16px; border-radius: 18px; } }
+/* past special meals, kept in their own card once the day is over */
+.pm-list { display: flex; flex-direction: column; gap: 8px; }
+.pm-list details { border-radius: 14px; background: var(--bg); }
+.pm-list summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 14px; }
+.pm-list summary::-webkit-details-marker { display: none; }
+.pm-list .pm-date { font: 600 0.72rem var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pm-list .pm-name { grid-column: 1; font-weight: 800; overflow-wrap: anywhere; }
+.pm-list .pm-score { grid-column: 2; grid-row: 1 / span 2; text-align: right; font: 900 1.3rem var(--display); color: var(--caramel-deep); }
+.pm-list .pm-score small { display: block; font: 500 0.75rem var(--body); color: var(--muted); }
+.pm-list .pm-open { font-size: 0.78rem; color: var(--ok); font-weight: 700; }
+.pm-list details[open] { background: transparent; }
+.pm-list details[open] summary { padding-bottom: 8px; }
+.pm-list .meal { box-shadow: none; animation: none; }
 /* a link to just one special meal (#meal=ID): only its card, nothing else */
 body.meal-only main.cols, body.meal-only #qCard, body.meal-only .side-tab, body.meal-only footer, body.meal-only #resultsPill { display: none !important; }
 body.meal-only .meals { margin-bottom: 10px; }
@@ -1261,6 +1274,12 @@ header .text, .hero-side { animation: rise .7s var(--ease-out) both; }
     <pre id="recapText" hidden></pre>
   </section>
     </div>
+  <section class="card o5 pastmeals" id="pastMealsCard" aria-labelledby="pastMealsTitle" hidden>
+    <h2 id="pastMealsTitle">Special meals</h2>
+    <p class="empty-note">Company dinners and outings that already happened. Tap one to see how everyone rated it.</p>
+    <div class="pm-list" id="pastMealsList"></div>
+  </section>
+
   <section class="card o6 share" aria-labelledby="shareTitle">
     <h2 id="shareTitle">Post it in Teams</h2>
     <p class="empty-note">Copy this message into your Teams channel each day, or pin the page once as a channel tab.</p>

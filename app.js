@@ -2025,9 +2025,10 @@
   const mealVotesFor = (id) => mealVotes.filter((v) => v.meal_id === id).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
   const myMealVote = (id) => mealVotes.find((v) => v.meal_id === id && isMe(v.voter_id));
   // Shown from the day before (as "coming up") until a week after, like the lunch rating window.
-  const shownMeals = () => meals.filter((m) => m.day >= shift(today, -MAX_BACK_DAYS) && m.day <= shift(today, 1))
+  const shownMeals = () => meals.filter((m) => m.day >= today && m.day <= shift(today, 1)) // past meals move to their own card
     .sort((a, b) => mealRank(a) - mealRank(b) || (a.day < today ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day)) || a.id - b.id);
   const mealRank = (m) => (m.day === today ? 0 : m.day > today ? 1 : 2); // today's first, then coming up, then recent
+  const mealOpen = (m) => m.day <= today && m.day >= shift(today, -MAX_BACK_DAYS); // rating: from the day of the meal for a week
   function mealWhen(d) { return d === today ? "Today" : d === shift(today, 1) ? "Tomorrow" : d === shift(today, -1) ? "Yesterday" : pretty(d, { weekday: "short", month: "short", day: "numeric" }); }
   function renderMeals() {
     const box = $("mealsBox");
@@ -2041,7 +2042,8 @@
     const act = document.activeElement, keepId = act && act.dataset && act.dataset.meal, caret = keepId ? act.selectionStart : 0;
     box.hidden = !list.length; box.replaceChildren();
     list.forEach((m) => box.appendChild(mealCard(m)));
-    if (keepId) { const t = box.querySelector('textarea[data-meal="' + keepId + '"]'); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(caret, caret); } }
+    renderPastMeals();
+    if (keepId) { const t = document.querySelector('textarea[data-meal="' + keepId + '"]'); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(caret, caret); } }
   }
   function mealCard(m) {
     const card = el("article", "meal"), rs = mealVotesFor(m.id), mine = myMealVote(m.id);
@@ -2050,7 +2052,9 @@
     const h = el("h2", "meal-name", m.name); h.id = "meal-" + m.id; card.setAttribute("aria-labelledby", h.id);
     card.append(top, h);
     if (upcoming) { card.appendChild(el("p", "meal-note", "Rating opens " + (m.day === shift(today, 1) ? "tomorrow" : mealWhen(m.day)) + ". Enjoy!")); return card; }
-    if (!alum) {
+    const open = mealOpen(m);
+    if (!open) card.appendChild(el("p", "meal-note", "Rating closed " + pretty(shift(m.day, MAX_BACK_DAYS), { month: "short", day: "numeric" }) + "."));
+    if (!alum && open) {
       const d = mealDrafts[m.id] || (mealDrafts[m.id] = { stars: mine ? mine.stars : 0, comment: mine ? mine.comment || "" : "" });
       const form = el("form", "meal-form");
       form.appendChild(el("span", "meal-eyebrow", mine ? "Your rating" : "How was it?"));
@@ -2078,7 +2082,7 @@
     // Results: like lunch, they show once you've rated (alumni can always look).
     const res = el("div", "meal-results");
     if (!rs.length) res.appendChild(el("p", "meal-locked", "No ratings yet. Be the first!"));
-    else if (!mine && !alum) res.appendChild(el("p", "meal-locked", "Rate it to see what " + (rs.length === 1 ? "1 coworker" : rs.length + " coworkers") + " thought."));
+    else if (!mine && !alum && open) res.appendChild(el("p", "meal-locked", "Rate it to see what " + (rs.length === 1 ? "1 coworker" : rs.length + " coworkers") + " thought."));
     else {
       const avgV = rs.reduce((t, r) => t + r.stars, 0) / rs.length, a = el("div", "meal-avg");
       a.append(el("b", null, avgV.toFixed(1)), el("span", null, "out of 5 · " + rs.length + (rs.length === 1 ? " rating" : " ratings")));
@@ -2093,6 +2097,29 @@
     }
     card.appendChild(res);
     return card;
+  }
+  // Past special meals: a list that opens into each meal's card (rate it there while its week is open).
+  function renderPastMeals() {
+    const card = $("pastMealsCard"), wrap = $("pastMealsList");
+    const past = mealsOn && !mealOnly ? meals.filter((m) => m.day < today).sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id) : [];
+    card.hidden = !past.length;
+    const openIds = new Set([...wrap.querySelectorAll("details[open]")].map((d) => d.dataset.id));
+    wrap.replaceChildren();
+    past.forEach((m) => {
+      const rs = mealVotesFor(m.id), mine = myMealVote(m.id), open = mealOpen(m);
+      const det = document.createElement("details"); det.dataset.id = m.id; if (openIds.has(String(m.id))) det.open = true;
+      const sum = document.createElement("summary");
+      const score = el("span", "pm-score");
+      const canSee = rs.length && (mine || !open || meAlumOn(m.day));
+      score.textContent = canSee ? (rs.reduce((t, r) => t + r.stars, 0) / rs.length).toFixed(1) : "–";
+      score.appendChild(el("small", null, rs.length + (rs.length === 1 ? " rating" : " ratings")));
+      sum.append(el("span", "pm-date", pretty(m.day, { weekday: "short", month: "short", day: "numeric" })), score, el("span", "pm-name", m.name));
+      if (open && !mine && !meAlumOn(m.day)) sum.appendChild(el("span", "pm-open", "You can still rate this"));
+      det.appendChild(sum);
+      det.addEventListener("toggle", () => { if (det.open && !det.querySelector(".meal")) det.appendChild(mealCard(m)); });
+      if (det.open) det.appendChild(mealCard(m));
+      wrap.appendChild(det);
+    });
   }
   async function saveMealVote(m, d, st, btn) {
     const name = knownName().slice(0, 40);
