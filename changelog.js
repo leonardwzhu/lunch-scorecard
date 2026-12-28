@@ -5,7 +5,7 @@ window.LUNCH_CHANGELOG = [
   {
     version: "1.1.2", date: "2026-12-17", title: "Special meals and a front-row question",
     items: [
-      { icon: "🍽️", title: "Special meals", text: "Company dinners and team outings get their own card at the top of the page. Rate them with biscuits for a week after; they never count toward the lunch leaderboard." },
+      { icon: "🍽️", title: "Special meals", text: "Company dinners and team outings get their own card at the top of the page. Rate them with biscuits any time after; they never count toward the lunch leaderboard." },
       { icon: "🔗", title: "One-meal links", text: "A link can open just one special meal, so you can rate last night's dinner in a couple of taps." },
       { icon: "❓", title: "Question of the week, front and center", text: "This week's question now sits at the top of the page. Answer it right there; after that it shrinks to a slim bar.", action: "question" },
       { icon: "🎓", title: "Alumni corner", text: "Former coworkers can still drop by: they share what they had for lunch and rate it with smiley stars, in their own corner under the results." },

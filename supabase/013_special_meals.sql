@@ -36,7 +36,7 @@ end $$;
 revoke all on function public.add_meal(text, date, text), public.delete_meal(text, bigint) from public;
 grant execute on function public.add_meal(text, date, text), public.delete_meal(text, bigint) to anon, authenticated;
 
--- Ratings: one per person per meal, from the day of the meal until a week after.
+-- Ratings: one per person per meal, any time from the day of the meal on (no closing date; see 014).
 create table if not exists public.meal_votes (
   meal_id    bigint not null references public.meals (id) on delete cascade,
   voter_id   text not null check (char_length(voter_id) between 8 and 64),
@@ -53,8 +53,8 @@ declare d date;
 begin
   select day into d from public.meals where id = new.meal_id;
   if d is null then raise exception 'No such meal'; end if;
-  -- A day of slack on each side for time zones (the server runs on UTC).
-  if current_date < d - 1 or current_date > d + 8 then raise exception 'Rating is closed for this meal'; end if;
+  -- A day of slack for time zones (the server runs on UTC).
+  if current_date < d - 1 then raise exception 'Rating opens on the day of the meal'; end if;
   new.updated_at := now();
   return new;
 end $$;

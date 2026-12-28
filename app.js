@@ -2028,7 +2028,7 @@
   const shownMeals = () => meals.filter((m) => m.day >= today && m.day <= shift(today, 1)) // past meals move to their own card
     .sort((a, b) => mealRank(a) - mealRank(b) || (a.day < today ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day)) || a.id - b.id);
   const mealRank = (m) => (m.day === today ? 0 : m.day > today ? 1 : 2); // today's first, then coming up, then recent
-  const mealOpen = (m) => m.day <= today && m.day >= shift(today, -MAX_BACK_DAYS); // rating: from the day of the meal for a week
+  const mealOpen = (m) => m.day <= today; // rating: any time from the day of the meal on (014_special_meals_no_deadline.sql)
   function mealWhen(d) { return d === today ? "Today" : d === shift(today, 1) ? "Tomorrow" : d === shift(today, -1) ? "Yesterday" : pretty(d, { weekday: "short", month: "short", day: "numeric" }); }
   function renderMeals() {
     const box = $("mealsBox");
@@ -2053,7 +2053,6 @@
     card.append(top, h);
     if (upcoming) { card.appendChild(el("p", "meal-note", "Rating opens " + (m.day === shift(today, 1) ? "tomorrow" : mealWhen(m.day)) + ". Enjoy!")); return card; }
     const open = mealOpen(m);
-    if (!open) card.appendChild(el("p", "meal-note", "Rating closed " + pretty(shift(m.day, MAX_BACK_DAYS), { month: "short", day: "numeric" }) + "."));
     if (!alum && open) {
       const d = mealDrafts[m.id] || (mealDrafts[m.id] = { stars: mine ? mine.stars : 0, comment: mine ? mine.comment || "" : "" });
       const form = el("form", "meal-form");
@@ -2129,7 +2128,7 @@
     const row = { meal_id: m.id, voter_id: mine ? mine.voter_id : voterId, voter_name: name, stars: d.stars, comment: d.comment.trim().slice(0, 200), updated_at: new Date().toISOString() };
     btn.disabled = true; st.className = "status"; st.textContent = "Saving…";
     const { error } = await state.sb.from("meal_votes").upsert(row);
-    if (error) { btn.disabled = false; st.className = "status err"; st.textContent = /closed/i.test(error.message) ? "Rating is closed for this meal." : "Didn't save. Try again."; return; }
+    if (error) { btn.disabled = false; st.className = "status err"; st.textContent = /closed|opens/i.test(error.message) ? "Rating isn't open for this meal yet." : "Didn't save. Try again."; return; }
     mergeRow(mealVotes, row, ["meal_id", "voter_id"]); delete mealDrafts[m.id];
     renderMeals(); renderMealAdmin();
     const card = $("meal-" + m.id); if (card) { const s = card.closest(".meal").querySelector(".status"); if (s) { s.className = "status ok"; s.textContent = "Saved ✓"; } }
